@@ -1,3 +1,4 @@
+import { bindIconNavigation, containDialogTab, moveMenuFocus, navigationTarget, setTabStop, tabStops } from "./win95/core/keyboard.mjs";
 import { bindBookViews, showBookPreview, syncBookViews } from "./win95/books.mjs";
 import { bindSelectableItem, selectExclusive } from "./win95/core/selection.mjs";
 import { clamp, constrainWindowBounds, resizeExplorerColumns } from "./win95/core/geometry.mjs";
@@ -136,7 +137,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   const latestExplorerNavigations = new Map();
   let wizardStep = 0;
   let deviceErrorDrive = "floppy-a";
-  let dateTimeReturnFocus = null;
+  const lastWindowFocus = new WeakMap();
+  const dialogOpeners = new WeakMap();
+  const windowOpeners = new WeakMap();
   let renderedCalendarKey = "";
 
   const explorerWindowIdsByPath = readExplorerRouteIndex(document);
@@ -607,11 +610,32 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
   };
 
+  // Keep DOM references local to this tab. Hydrating another folder replaces
+  // its file nodes, so ignore stale or hidden targets when restoring focus.
+  const focusActiveContent = ({ restore = true } = {}) => {
+    const root = appWindows.find((el) => el.dataset.windowId === osState.activeWindowId && !el.hidden);
+    if (!root) {
+      (shortcuts.find((item) => item.tabIndex === 0) || startButton)?.focus();
+      return;
+    }
+    const previous = lastWindowFocus.get(root);
+    const target = restore && previous?.getClientRects().length && !previous.disabled ? previous
+      : root.querySelector('[data-file-item][tabindex="0"], [data-about-tab].is-active')
+        || root.querySelector(".document-content, .activity-stream, .blogroll-list, .first-webpage, [data-explorer-list]")
+        || root;
+    if (!target.hasAttribute("tabindex") && target.tabIndex < 0) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    if (target.matches("[data-file-item]")) target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+
   const removeWindowState = (appId) => {
     const removedDirectModalRoute = directModalRouteId === appId;
     const removedModal = isModalApplication(osState.windows[appId]);
     const preferredOwner = osState.windows[overlayRouteOwnerId];
     const removedActiveWindow = osState.activeWindowId === appId;
+    const closing = appWindows.find((root) => root.dataset.windowId === appId);
+    const opener = windowOpeners.get(closing);
+    windowOpeners.delete(closing);
 
     if (removedDirectModalRoute) {
       directModalRouteId = null;
@@ -634,6 +658,14 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     saveOsState();
     applyWindowState();
     syncUrlToWindowStack();
+    if (removedActiveWindow) {
+      const ownerId = opener?.closest("[data-window-id]")?.dataset.windowId;
+      if (opener?.getClientRects().length && (opener === startButton || (ownerId || null) === osState.activeWindowId)) {
+        opener.focus({ preventScroll: true });
+      } else {
+        focusActiveContent();
+      }
+    }
   };
 
   const minimizeWindowState = (appId) => {
@@ -646,13 +678,15 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     item.previousState = item.state === "minimized" ? item.previousState || "normal" : item.state;
     item.state = "minimized";
 
-    if (osState.activeWindowId === appId) {
+    const wasActive = osState.activeWindowId === appId;
+    if (wasActive) {
       osState.activeWindowId = visibleNonModalWindows()[0]?.id || null;
     }
 
     saveOsState();
     applyWindowState();
     syncUrlToWindowStack();
+    if (wasActive) focusActiveContent();
   };
 
   const toggleMaximizeWindowState = (appId) => {
@@ -927,6 +961,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       if (toggle && childList) {
         toggle.textContent = "-";
         toggle.setAttribute("aria-expanded", "true");
+        toggle.parentElement.querySelector(".tree-link")?.setAttribute("aria-expanded", "true");
         childList.hidden = false;
         ancestor.classList.remove("is-collapsed");
 
@@ -939,6 +974,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       ancestor = ancestor.parentElement?.closest("[data-tree-node-id]") || null;
     }
 
+    const links = Array.from(tree.querySelectorAll(".tree-link"));
+    setTabStop(links, selectedRow?.querySelector(".tree-link") || links[0]);
     if (stateChanged) {
       saveOsState();
     }
@@ -1110,6 +1147,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   };
 
   const activateWindow = (appId, { requestedState, historyMode = "push", directModal = false } = {}) => {
+    const launcher = document.activeElement;
     const activationId = (latestWindowActivations.get(appId) || 0) + 1;
     latestWindowActivations.set(appId, activationId);
     const activation = (async () => {
@@ -1120,6 +1158,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       }
 
       const priorOwnerId = resolveRouteOwner()?.id || null;
+      const opening = !osState.windows[appId];
       const replacingDirectModalRoute = Boolean(directModalRouteId && directModalRouteId !== appId);
       let root;
 
@@ -1137,6 +1176,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         return root;
       }
 
+      if (opening && root && launcher !== document.body && !launcher.matches("[data-taskbar-app]")) {
+        windowOpeners.set(root, launcher);
+      }
       osState.windows[appId] = { ...proposed, z: nextWindowZ() };
       osState.activeWindowId = appId;
 
@@ -1155,6 +1197,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         syncUrlToWindowStack({ mode: replacingDirectModalRoute ? "replace" : historyMode });
       }
 
+      focusActiveContent();
       return root;
     })();
 
@@ -1169,6 +1212,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
 
     if (current.state !== "minimized" && osState.activeWindowId === appId) {
+      focusActiveContent();
       return;
     }
 
@@ -1206,6 +1250,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       saveOsState();
       applyWindowState();
       syncUrlToWindowStack();
+      focusActiveContent();
       return;
     }
 
@@ -1265,6 +1310,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     await hydrateWindowDom(osState.windows[instanceId]);
     applyWindowState();
     syncUrlToWindowStack();
+    focusActiveContent();
   };
 
   function renderTaskbar() {
@@ -1305,6 +1351,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     const contexts = context ? [context] : explorerContexts;
 
     contexts.forEach((item) => {
+      if (item.viewMenu?.contains(document.activeElement)) item.viewMenuButton?.focus();
       item.viewMenu?.classList.remove("is-open");
       item.viewMenuButton?.setAttribute("aria-expanded", "false");
     });
@@ -1422,7 +1469,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       return fileName(a).localeCompare(fileName(b));
     });
 
+    // Preserve the array captured by the keyboard handlers across re-sorts.
+    context.fileItems.splice(0, context.fileItems.length, ...sorted);
     sorted.forEach((item) => context.list.append(item));
+    if (!context.list.querySelector(".is-selected")) setTabStop(sorted, sorted[0]);
     ensureExplorerState(context).sort = sort;
 
     if (lineUp) {
@@ -1474,6 +1524,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     toggle.textContent = expanded ? "-" : "+";
     toggle.setAttribute("aria-expanded", String(expanded));
+    toggle.parentElement.querySelector(".tree-link")?.setAttribute("aria-expanded", String(expanded));
     childList.hidden = !expanded;
     node.classList.toggle("is-collapsed", !expanded);
 
@@ -1633,6 +1684,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
       applyWindowState();
       syncUrlToWindowStack({ mode: "push" });
+      focusActiveContent({ restore: false });
     }).catch(() => {
       window.location.assign(destination.href);
     });
@@ -1651,10 +1703,39 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     scopeExplorerTreeIds(context.tree, explorerId(context));
     const state = ensureExplorerTreeState(context);
     const toggles = Array.from(context.tree.querySelectorAll("[data-tree-toggle]"));
+    const links = Array.from(context.tree.querySelectorAll(".tree-link"));
+    context.tree.addEventListener("focusin", (event) => {
+      if (links.includes(event.target)) setTabStop(links, event.target);
+    });
+    context.tree.addEventListener("keydown", (event) => {
+      const link = event.target;
+      if (!links.includes(link) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const node = link.closest("li");
+      const toggle = node.querySelector(":scope > .tree-row [data-tree-toggle]");
+      const expanded = toggle?.getAttribute("aria-expanded") === "true";
+      if (event.key === "ArrowRight") {
+        if (toggle && !expanded) setTreeNodeExpanded(toggle, true, { save: true });
+        else node.querySelector(":scope > ul .tree-link")?.focus();
+      } else if (event.key === "ArrowLeft") {
+        if (expanded) setTreeNodeExpanded(toggle, false, { save: true });
+        else node.parentElement.closest("li")?.querySelector(":scope > .tree-row .tree-link")?.focus();
+      } else {
+        const visible = links.filter((item) => item.getClientRects().length);
+        const index = visible.indexOf(link);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? visible.length - 1
+          : index + (event.key === "ArrowUp" ? -1 : 1);
+        visible[next]?.focus();
+      }
+    });
 
     toggles.forEach((toggle) => {
       const node = toggle.closest("[data-tree-node-id]");
       const id = node?.dataset.treeNodeId;
+      const link = toggle.parentElement.querySelector(".tree-link");
+      toggle.tabIndex = -1;
+      toggle.setAttribute("aria-label", link.textContent.trim());
       const saved = id ? state.expanded[id] : undefined;
       const defaultExpanded = toggle.dataset.treeDefaultExpanded === "true";
       const expanded = typeof saved === "boolean" ? saved : defaultExpanded;
@@ -1664,6 +1745,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       toggle.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
+        link.focus({ preventScroll: true });
         setTreeNodeExpanded(toggle, toggle.getAttribute("aria-expanded") !== "true", { save: true });
       });
     });
@@ -1871,6 +1953,24 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       context.viewMenuButton?.addEventListener("click", (event) => {
         event.stopPropagation();
         toggleViewMenu(context);
+        if (event.detail === 0 && context.viewMenu.classList.contains("is-open")) {
+          context.viewMenu.querySelector('[aria-checked="true"]')?.focus();
+        }
+      });
+
+      context.viewMenu?.addEventListener("keydown", (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const menu = event.target.closest('[role="menu"]');
+        const child = event.target.closest(".window-dropdown-parent");
+        if (event.key === "ArrowLeft" && menu !== context.viewMenu) {
+          event.preventDefault();
+          child.querySelector(".has-submenu").focus();
+        } else if (child && menu === context.viewMenu && ["ArrowRight", "Enter", " "].includes(event.key)) {
+          event.preventDefault();
+          child.querySelector("[data-arrange-icons]").focus();
+        } else {
+          moveMenuFocus(event, tabStops(menu).filter((item) => item.closest('[role="menu"]') === menu));
+        }
       });
 
       context.viewOptionButtons.forEach((button) => {
@@ -1898,6 +1998,13 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       context.windowEl.dataset.explorerMenuBound = "true";
     }
 
+    if (!context.list.dataset.keyboardBound) {
+      context.list.dataset.keyboardBound = "true";
+      bindIconNavigation(context.fileItems, (item) => {
+        selectExplorerFile(context, item);
+        showBookPreview(context, item);
+      });
+    }
     context.fileItems.forEach((item) => {
       if (item.dataset.explorerItemBound === "true") {
         return;
@@ -2024,7 +2131,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       });
     });
 
-    desktop?.classList.toggle("has-maximized-window", hasMaximizedWindow || (compact && Boolean(osState.activeWindowId)));
+    const covered = hasMaximizedWindow || (compact && Boolean(osState.activeWindowId));
+    desktop?.classList.toggle("has-maximized-window", covered);
+    for (const shortcut of shortcuts) shortcut.inert = covered;
     desktop?.classList.toggle("is-compact", compact);
     renderTaskbar();
   }
@@ -2217,6 +2326,15 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     return imported;
   };
 
+  const dismissDialog = (dialog) => {
+    if (!dialog?.classList.contains("is-open")) return;
+    dialog.classList.remove("is-open", "is-active");
+    const opener = dialogOpeners.get(dialog);
+    dialogOpeners.delete(dialog);
+    if (opener?.getClientRects().length) opener.focus({ preventScroll: true });
+    else focusActiveContent();
+  };
+
   const openRssSetup = async () => {
     try {
       await ensureRssSetupDom();
@@ -2231,6 +2349,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     finishActiveDrag();
     closeStartMenu();
+    dialogOpeners.set(rssSetupWindow, document.activeElement);
     rssSetupWindow.classList.add("is-open");
     applyModalState();
     focusModal(rssSetupWindow);
@@ -2239,8 +2358,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   };
 
   const closeRssSetup = () => {
-    rssSetupWindow?.classList.remove("is-open");
-    rssSetupWindow?.classList.remove("is-active");
+    dismissDialog(rssSetupWindow);
   };
 
   const openDeviceErrorDialog = (drive = "floppy-a") => {
@@ -2265,6 +2383,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       driveLabel.textContent = "A:\\";
     }
 
+    dialogOpeners.set(deviceErrorDialog, document.activeElement);
     deviceErrorDialog.classList.add("is-open");
     applyModalState();
     focusModal(deviceErrorDialog);
@@ -2272,8 +2391,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   };
 
   const closeDeviceErrorDialog = () => {
-    deviceErrorDialog?.classList.remove("is-open");
-    deviceErrorDialog?.classList.remove("is-active");
+    dismissDialog(deviceErrorDialog);
   };
 
   const setAboutTab = (tabId, root = aboutWindow) => {
@@ -2282,6 +2400,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     tabs.forEach((tab) => {
       const isActive = tab.dataset.aboutTab === tabId;
+      tab.tabIndex = isActive ? 0 : -1;
       tab.classList.toggle("is-active", isActive);
       tab.setAttribute("aria-selected", String(isActive));
     });
@@ -2295,6 +2414,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
   const openAboutWindow = async () => {
     finishActiveDrag();
+    if (startMenu?.contains(document.activeElement)) startButton.focus();
     closeStartMenu();
 
     try {
@@ -2389,7 +2509,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     closeViewMenu();
 
     if (!dateTimeDialog.classList.contains("is-open")) {
-      dateTimeReturnFocus = document.activeElement;
+      dialogOpeners.set(dateTimeDialog, trayTimeButton);
       dateTimeDialog.hidden = false;
       dateTimeDialog.classList.add("is-open");
       trayTimeButton?.setAttribute("aria-expanded", "true");
@@ -2406,17 +2526,13 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       return;
     }
 
-    dateTimeDialog.classList.remove("is-open", "is-active");
+    dismissDialog(dateTimeDialog);
     dateTimeDialog.hidden = true;
     trayTimeButton?.setAttribute("aria-expanded", "false");
-
-    const focusTarget = dateTimeReturnFocus?.isConnected ? dateTimeReturnFocus : trayTimeButton;
-    dateTimeReturnFocus = null;
-    focusTarget?.focus();
   };
 
   const closeRunDialog = () => {
-    runDialog?.classList.remove("is-open", "is-active");
+    dismissDialog(runDialog);
     if (runError) {
       runError.hidden = true;
       runError.textContent = "";
@@ -2431,9 +2547,11 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     finishActiveDrag();
     closeStartMenu();
     closeViewMenu();
+    dialogOpeners.set(runDialog, startButton);
     runDialog.classList.add("is-open");
     applyModalState();
     focusModal(runDialog);
+    runCommand?.focus();
     runCommand?.select();
   };
 
@@ -2838,12 +2956,14 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   };
 
   const bindShortcuts = () => {
+    if (shortcuts.length && !shortcuts[0].dataset.shortcutBound) bindIconNavigation(shortcuts, selectShortcut);
     shortcuts.forEach((shortcut) => {
       if (shortcut.dataset.shortcutBound === "true") {
         return;
       }
 
       shortcut.dataset.shortcutBound = "true";
+      shortcut.inert = desktop.classList.contains("has-maximized-window");
       const id = shortcut.dataset.shortcutId;
       const saved = osState.shortcuts[id];
       const defaultX = Number(shortcut.dataset.defaultX || 0);
@@ -2920,7 +3040,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         }
       };
       appWindow.addEventListener("pointerdown", activateWindow);
-      appWindow.addEventListener("focusin", activateWindow);
+      appWindow.addEventListener("focusin", (event) => {
+        if (!event.target.closest(".window-titlebar, .window-menu")) lastWindowFocus.set(appWindow, event.target);
+        activateWindow();
+      });
 
       titlebar?.addEventListener("pointerdown", (event) => {
         const item = osState.windows[appId];
@@ -3108,6 +3231,13 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       }
 
       tabs.forEach((tab) => {
+        tab.addEventListener("keydown", (event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const next = navigationTarget(tabs, tab, event.key);
+          setAboutTab(next.dataset.aboutTab, root);
+          next.focus();
+        });
         tab.addEventListener("click", () => {
           setAboutTab(tab.dataset.aboutTab, root);
         });
@@ -3178,12 +3308,6 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     event.preventDefault();
     executeRunCommand();
   });
-  runDialog?.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeRunDialog();
-    }
-  });
   deviceErrorDialog?.querySelectorAll("[data-floppy-dialog-close]").forEach((button) => {
     button.addEventListener("click", closeDeviceErrorDialog);
   });
@@ -3219,6 +3343,22 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   startButton?.addEventListener("click", (event) => {
     event.stopPropagation();
     toggleStartMenu();
+    if (event.detail === 0 && startMenu.classList.contains("is-open")) startMenu.querySelector(".start-item")?.focus();
+  });
+
+  startMenu?.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const parent = event.target.closest("[data-menu-parent]");
+    const submenu = event.target.closest(".submenu");
+    if (submenu && event.key === "ArrowLeft") {
+      event.preventDefault();
+      parent.focus();
+    } else if (parent && !submenu && ["ArrowRight", "Enter", " "].includes(event.key)) {
+      event.preventDefault();
+      parent.querySelector(".submenu-item")?.focus();
+    } else {
+      moveMenuFocus(event, submenu ? tabStops(submenu) : Array.from(startMenu.querySelectorAll(".start-item:not(:disabled)")));
+    }
   });
 
   document.querySelectorAll("[data-menu-parent]").forEach((item) => {
@@ -3263,27 +3403,64 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Tab" && dateTimeDialog?.classList.contains("is-open")) {
-      const focusable = Array.from(dateTimeDialog.querySelectorAll("button:not(:disabled), [tabindex='0']"));
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
-      }
+    if (event.defaultPrevented || event.isComposing || event.target.closest("dialog[open]")) return;
+    const dialog = event.target.closest('[role="dialog"]');
+    const menu = explorerContexts.find((context) => context.viewMenu?.classList.contains("is-open"));
+    if (event.key === "Escape") {
+      if (startMenu?.classList.contains("is-open")) {
+        closeStartMenu();
+        startButton.focus();
+      } else if (menu) {
+        closeViewMenu(menu);
+        menu.viewMenuButton.focus();
+      } else if (!dialog) return;
+      else if (dialog === runDialog) closeRunDialog();
+      else if (dialog === rssSetupWindow) closeRssSetup();
+      else if (dialog === deviceErrorDialog) closeDeviceErrorDialog();
+      else if (dialog === dateTimeDialog) closeDateTimeProperties();
+      else if (dialog?.dataset.windowKind === modalWindowKind) {
+        dialog.querySelector('[data-window-action="close"]')?.click();
+      } else return;
+      event.preventDefault();
+      return;
+    }
+    if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (dialog) {
+      containDialogTab(event, dialog);
+      return;
+    }
+    if (startMenu?.classList.contains("is-open")) {
+      closeStartMenu();
+      startButton.focus();
+      return;
+    }
+    if (menu) {
+      closeViewMenu(menu);
+      return;
     }
 
-    if (event.key === "Escape") {
-      closeStartMenu();
-      closeViewMenu();
-      closeRssSetup();
-      closeAboutWindow();
-      closeDeviceErrorDialog();
-      closeDateTimeProperties();
+    // Keep background windows out of the Tab sequence without blocking clicks.
+    // Let the browser handle Tab within a window and at the page boundaries.
+    const active = desktop?.querySelector(".app-window.is-active");
+    if (!active || !startButton) return;
+    const shortcut = shortcuts.find((item) => item.tabIndex === 0);
+    const stops = tabStops(active);
+    const first = stops[0];
+    const last = stops.at(-1);
+    const onDesktop = event.target === shortcut;
+    let destination;
+    if (event.shiftKey) {
+      if (event.target === startButton) destination = last;
+      else if (event.target === first) {
+        destination = desktop.classList.contains("has-maximized-window") ? trayTimeButton : shortcut;
+      }
+    } else {
+      if (event.target === last) destination = startButton;
+      else if (onDesktop) destination = first;
+    }
+    if (destination) {
+      event.preventDefault();
+      destination.focus();
     }
   });
 

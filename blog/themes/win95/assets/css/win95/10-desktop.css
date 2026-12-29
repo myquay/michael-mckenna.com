@@ -250,7 +250,7 @@
   width: 100%;
 }
 
-.start-item:hover,
+.start-item:not(:disabled):hover,
 .start-item:focus-visible,
 .start-item.is-active {
   background: var(--highlight);
@@ -318,7 +318,8 @@
   white-space: nowrap;
 }
 
-.submenu-item:hover {
+.submenu-item:hover,
+.submenu-item:focus-visible {
   background: var(--highlight);
   color: var(--highlight-text);
 }
