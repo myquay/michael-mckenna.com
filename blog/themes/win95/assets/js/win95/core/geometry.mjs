@@ -37,3 +37,69 @@ export function resizeExplorerColumns(column, { nameWidth, typeWidth, dateWidth 
     ? { typeWidth: Math.round(typeWidth - shift) }
     : { dateWidth: Math.round(dateWidth - shift) };
 }
+
+const titleStep = 26;
+
+// Prefer the saved position, then step away from overlapping title bars.
+export function placeWindow(bounds, windows, viewport) {
+  const occupied = windows.filter(item => item.state === "normal");
+  const collision = ({ x, y }) => occupied.find(item =>
+    Math.abs(item.x - x) < titleStep && Math.abs(item.y - y) < titleStep);
+  const anchor = collision(bounds);
+  if (!anchor) return bounds;
+
+  const right = Math.max(0, viewport.width - bounds.width);
+  const bottom = Math.max(0, viewport.height - bounds.height);
+  for (let offset = titleStep; offset <= Math.max(right, bottom); offset += titleStep) {
+    const next = { ...bounds, x: Math.min(right, anchor.x + offset), y: Math.min(bottom, anchor.y + offset) };
+    if (!collision(next)) return next;
+  }
+  for (let y = 0; y <= bottom; y += titleStep) {
+    for (let x = 0; x <= right; x += titleStep) {
+      if (!collision({ x, y })) return { ...bounds, x, y };
+    }
+  }
+  return bounds;
+}
+
+// Windows are supplied back to front so the active title bar stays on top.
+export function arrangeWindows(windows, viewport, mode) {
+  const count = windows.length;
+  if (!count) return null;
+  const minWidth = Math.max(...windows.map(item => item.minWidth || 280));
+  const minHeight = Math.max(...windows.map(item => item.minHeight || 180));
+  const { width, height } = viewport;
+  if (mode === "cascade") {
+    const steps = Math.min(count - 1, Math.floor(Math.min(width - minWidth, height - minHeight) / titleStep));
+    if (steps < 0) return null;
+    const cascadeWidth = clamp(Math.round(width * 0.8), minWidth, width - steps * titleStep);
+    const cascadeHeight = clamp(Math.round(height * 0.8), minHeight, height - steps * titleStep);
+    return windows.map((item, index) => {
+      const offset = (index % (steps + 1)) * titleStep;
+      return { x: offset, y: offset, width: cascadeWidth, height: cascadeHeight };
+    });
+  }
+
+  // Split into rows for horizontal tiling or columns for vertical tiling.
+  // Distribute any extra windows across the first bands, leaving no gaps.
+  const horizontal = mode === "horizontal";
+  const length = horizontal ? height : width;
+  const breadth = horizontal ? width : height;
+  const bands = Math.min(count, Math.floor(length / (horizontal ? minHeight : minWidth)));
+  if (!bands || Math.ceil(count / bands) * (horizontal ? minWidth : minHeight) > breadth) return null;
+
+  const result = [];
+  for (let i = 0; i < bands; i++) {
+    const start = Math.floor(i * length / bands);
+    const size = Math.floor((i + 1) * length / bands) - start;
+    const cells = Math.floor(count / bands) + Number(i < count % bands);
+    for (let j = 0; j < cells; j++) {
+      const cross = Math.floor(j * breadth / cells);
+      const span = Math.floor((j + 1) * breadth / cells) - cross;
+      result.push(horizontal
+        ? { x: cross, y: start, width: span, height: size }
+        : { x: start, y: cross, width: size, height: span });
+    }
+  }
+  return result;
+}
