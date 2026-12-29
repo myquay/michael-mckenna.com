@@ -288,7 +288,7 @@
 
 .start-item:not(:disabled):hover,
 .start-item:focus-visible,
-.start-item.is-active {
+[data-menu-parent].is-active > button {
   background: var(--highlight);
   color: var(--highlight-text);
   outline: 0;
@@ -336,11 +336,76 @@
   z-index: 35;
 }
 
-.start-item:hover .submenu,
-.start-item:focus-within .submenu,
-.start-item.is-active .submenu {
+[data-menu-parent].is-active > .submenu {
   display: block;
 }
+
+[data-menu-parent] > .submenu {
+  color: #000;
+  max-height: calc(100dvh - var(--taskbar-height) - 6px);
+  overflow-y: auto;
+  position: fixed;
+  width: min(334px, 43vw);
+}
+
+#start-programs, #start-categories {
+  width: 202px;
+}
+
+.start-star {
+  color: #ffcb00;
+  font: 30px/1 Arial, sans-serif;
+  text-shadow: -1px -1px #fff, 1px 1px #703800, 2px 2px #000;
+}
+
+.article-menu .submenu-item {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.category-group > button {
+  background: transparent;
+  border: 0;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  width: 100%;
+}
+
+.start-heading {
+  background: var(--surface-shadow);
+  color: white;
+  display: block;
+  padding: 4px 7px;
+}
+
+.start-empty {
+  line-height: 1.4;
+  margin: 8px;
+}
+
+#shutdown, #power-off {
+  background: var(--surface);
+  border: 0;
+  box-shadow: var(--bevel-raised);
+  font: inherit;
+  padding: var(--ui-frame);
+  width: min(370px, 95vw);
+}
+
+#shutdown::backdrop { background: rgba(0, 0, 0, .45); }
+#shutdown .setup-titlebar { cursor: default; }
+#shutdown label { display: block; margin-bottom: 8px; }
+#shutdown .run-dialog-copy p:last-child { margin: 14px 0 0; }
+#power-off::backdrop { background: black; }
+#power-off {
+  background: black;
+  box-shadow: none;
+  color: #ff9020;
+  font: bold 22px Arial, sans-serif;
+  text-align: center;
+  width: min(640px, 94vw);
+}
+#power-off button { color: black; font: var(--ui-font-size) var(--font-system); }
 
 .submenu-item {
   align-items: center;
@@ -367,3 +432,11 @@
 
 .start-rail strong { color: var(--surface); }
 .start-version { font-weight: 400; }
+
+
+@media (max-height: 390px) {
+  .start-menu {
+    max-height: calc(100dvh - var(--taskbar-height) - 4px);
+    overflow-y: auto;
+  }
+}

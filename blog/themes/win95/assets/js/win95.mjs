@@ -1,3 +1,4 @@
+import { bindStart } from "./win95/start.mjs";
 import { bindFind } from "./win95/find.mjs";
 import { bindIconNavigation, containDialogTab, moveMenuFocus, navigationTarget, setTabStop, tabStops } from "./win95/core/keyboard.mjs";
 import { bindBookViews, showBookPreview, syncBookViews } from "./win95/books.mjs";
@@ -512,6 +513,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     const { target, state } = routeSnapshot();
     const current = normalizePath(window.location.pathname);
 
+    start?.visit(target);
     applyRouteMetadata(target);
     if (target === current) {
       window.history.replaceState(state, "");
@@ -2161,7 +2163,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   const closeStartMenu = () => {
     startMenu?.classList.remove("is-open");
     startButton?.setAttribute("aria-expanded", "false");
-    document.querySelectorAll("[data-menu-parent]").forEach((item) => item.classList.remove("is-active"));
+    start?.collapse();
   };
 
   const toggleStartMenu = () => {
@@ -2169,8 +2171,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       return;
     }
 
-    const isOpen = startMenu.classList.toggle("is-open");
-    startButton.setAttribute("aria-expanded", String(isOpen));
+    if (startMenu.classList.contains("is-open")) return closeStartMenu();
+    start?.refresh();
+    startMenu.classList.add("is-open");
+    startButton.setAttribute("aria-expanded", "true");
   };
 
   const selectedFeeds = () => feedChoices
@@ -3036,6 +3040,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   };
 
   const bindWindowControls = () => {
+    start?.updateButtons();
     appWindows.forEach((appWindow) => {
       if (appWindow.dataset.windowControlsBound === "true") {
         return;
@@ -3376,6 +3381,16 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     });
   };
 
+  const start = startMenu && bindStart(startMenu, {
+    compact: isCompactMode,
+    close: closeStartMenu,
+    open: openApplication,
+    restart: () => {
+      for (const modal of modalWindows) dismissDialog(modal);
+      activateRouteUrl(desktopUrl, null);
+    }
+  });
+
   loadOsState();
   registerDomWindows();
   observeMicropubClients();
@@ -3446,39 +3461,6 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     event.stopPropagation();
     toggleStartMenu();
     if (event.detail === 0 && startMenu.classList.contains("is-open")) startMenu.querySelector(".start-item")?.focus();
-  });
-
-  startMenu?.addEventListener("keydown", (event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const parent = event.target.closest("[data-menu-parent]");
-    const submenu = event.target.closest(".submenu");
-    const find = event.target.closest(".start-find");
-    if (find && !submenu && event.key === "ArrowRight") {
-      event.preventDefault();
-      find.querySelector(".submenu-item").focus();
-    } else if (submenu && event.key === "ArrowLeft") {
-      event.preventDefault();
-      (parent || find?.querySelector(".start-item"))?.focus();
-    } else if (parent && !submenu && ["ArrowRight", "Enter", " "].includes(event.key)) {
-      event.preventDefault();
-      parent.querySelector(".submenu-item")?.focus();
-    } else {
-      moveMenuFocus(event, submenu ? tabStops(submenu) : Array.from(startMenu.querySelectorAll(".start-item:not(:disabled)")));
-    }
-  });
-
-  document.querySelectorAll("[data-menu-parent]").forEach((item) => {
-    item.addEventListener("click", (event) => {
-      if (event.target.closest("a")) {
-        return;
-      }
-
-      event.preventDefault();
-      event.stopPropagation();
-      document.querySelectorAll("[data-menu-parent]").forEach((other) => {
-        other.classList.toggle("is-active", other === item);
-      });
-    });
   });
 
   document.addEventListener("pointerdown", (event) => {
@@ -3589,6 +3571,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
   window.addEventListener("resize", () => {
     closeArrangeMenu();
+    closeStartMenu();
     if (isCompactMode()) {
       finishActiveDrag();
       finishActiveFileDrag();

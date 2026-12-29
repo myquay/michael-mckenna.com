@@ -6,6 +6,10 @@
   {{ else }}
     <button type="button" disabled>View</button>
   {{ end }}
-  <button type="button" disabled>Tools</button>
+  {{ if .article }}
+    <button type="button" data-favourite aria-pressed="false">Add to Favourites</button>
+  {{ else }}
+    <button type="button" disabled>Tools</button>
+  {{ end }}
   <button type="button" disabled>Help</button>
 </nav>

@@ -1,0 +1,9 @@
+{{- $articles := slice -}}
+{{- range site.RegularPages.ByDate.Reverse -}}
+  {{- if or (eq .Section "post") (eq .Type "book-review") -}}
+    {{- $tags := .Params.tags | default (slice "Other") -}}
+    {{- if eq .Type "book-review" }}{{ $tags = slice "Book reviews" }}{{ end -}}
+    {{- $articles = $articles | append (dict "title" .Title "url" .RelPermalink "tags" $tags) -}}
+  {{- end -}}
+{{- end -}}
+<script id="start-articles" type="application/json">{{ $articles }}</script>

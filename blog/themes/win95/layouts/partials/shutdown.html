@@ -1,0 +1,27 @@
+<dialog id="shutdown" aria-labelledby="shutdown-title">
+  <form method="dialog">
+    <div class="setup-titlebar">
+      <span id="shutdown-title">Shut Down Windows</span>
+      <button class="setup-close" type="submit" value="cancel" aria-label="Close"></button>
+    </div>
+    <div class="run-dialog-body">
+      <div class="run-dialog-copy">
+        <img src="/images/win95-icons/w95_28.ico" alt="">
+        <div>
+          <p>Are you sure you want to:</p>
+          <label><input type="radio" name="action" value="off" checked autofocus> Shut down the computer?</label>
+          <label><input type="radio" name="action" value="restart"> Restart the computer?</label>
+          <p>Only this blog’s desktop is affected. Your windows will be kept.</p>
+        </div>
+      </div>
+      <div class="run-dialog-buttons">
+        <button class="setup-button is-default" type="submit" value="ok">Yes</button>
+        <button class="setup-button" type="submit" value="cancel">No</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<dialog id="power-off" aria-labelledby="power-message">
+  <p id="power-message">It’s now safe to turn off your computer.</p>
+  <form method="dialog"><button class="setup-button" autofocus>Power On</button></form>
+</dialog>
