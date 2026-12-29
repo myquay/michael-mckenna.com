@@ -1,4 +1,5 @@
 {{ $page := .page }}
+{{ $isReview := eq $page.Type "book-review" }}
 {{ $defaultType := cond (eq $page.Section "post") "Post" ($page.Section | title) }}
 {{ $file := partial "file-metadata.html" (dict "page" $page "defaultType" $defaultType) }}
 {{ $windowId := printf "document-%s" $page.File.UniqueID }}
@@ -11,22 +12,25 @@
   {{ partial "window-titlebar.html" (dict "icon" $file.icon "titleId" .titleId "title" $file.name "modal" $isModal "controlClass" "document-window-control") }}
   {{ partial "window-menu.html" (dict "label" "Document menu") }}
 
-  <article class="document-content h-entry{{ if eq $page.Type "book-review" }} h-review book-review{{ end }}"{{ with $page.File }} data-repository-content-path="blog/content/{{ .Path }}"{{ end }}>
-    {{ if eq $page.Type "book-review" }}<p class="book-back"><a href="{{ (site.GetPage "/books").RelPermalink }}" data-open-kind="folder" data-open-window-id="{{ partial "explorer-window-id.html" (site.GetPage "/books") }}" data-open-url="{{ (site.GetPage "/books").RelPermalink }}">← Books</a></p>{{ end }}
+  <article class="document-content h-entry{{ if $isReview }} h-review book-review{{ end }}"{{ with $page.File }} data-repository-content-path="blog/content/{{ .Path }}"{{ end }}>
+    {{ if $isReview }}<p class="book-back"><a href="{{ (site.GetPage "/books").RelPermalink }}" data-open-kind="folder" data-open-window-id="{{ partial "explorer-window-id.html" (site.GetPage "/books") }}" data-open-url="{{ (site.GetPage "/books").RelPermalink }}">← Books</a></p>{{ end }}
+    {{ if $isReview }}
+      <span class="p-name" hidden>{{ $page.Title }}</span>
+      {{ partial "book-review-header.html" $page }}
+    {{ end }}
     <header class="document-header">
-      <h1 class="p-name">{{ $page.Title }}</h1>
+      {{ if not $isReview }}<h1 class="p-name">{{ $page.Title }}</h1>{{ end }}
       {{ with $indieWeb.name }}
-        <span class="document-author h-card u-author{{ if eq $page.Type "book-review" }} p-author{{ end }}">
+        <span class="document-author h-card u-author{{ if $isReview }} p-author{{ end }}">
           {{ with $indieWeb.photo }}<img class="u-photo" src="{{ . | absURL }}" alt="">{{ end }}
           <a class="u-url p-name" href="{{ $indieWeb.url | default site.BaseURL }}" rel="author">{{ . }}</a>
         </span>
       {{ end }}
       {{ with $page.Date }}
-        <a class="u-url document-date" href="{{ $page.Permalink }}"><time class="dt-published" datetime="{{ .Format "2006-01-02T15:04:05Z07:00" }}">{{ .Format "02 Jan 2006" }}</time></a>
+        <a class="u-url document-date" href="{{ $page.Permalink }}"><time class="dt-published" datetime="{{ .Format "2006-01-02T15:04:05Z07:00" }}">{{ .Format (cond $isReview "2 January 2006" "02 Jan 2006") }}</time></a>
       {{ end }}
       {{ if gt $page.Lastmod $page.Date }}<time class="visually-hidden dt-updated" datetime="{{ $page.Lastmod.Format "2006-01-02T15:04:05Z07:00" }}">{{ $page.Lastmod.Format "02 Jan 2006" }}</time>{{ end }}
     </header>
-    {{ if eq $page.Type "book-review" }}{{ partial "book-review-header.html" $page }}{{ end }}
     <div class="document-body e-content">
       {{ with $page.Params.like_of }}
         <p class="activity-context">Liked <a class="u-like-of" href="{{ . }}">{{ . }}</a></p>
@@ -48,6 +52,15 @@
       {{ end }}
       {{ $page.Content }}
     </div>
+    {{ if $isReview }}
+      {{ $reviews := where $page.CurrentSection.RegularPages.ByDate.Reverse "Type" "book-review" }}
+      {{ if gt (len $reviews) 1 }}
+        <nav class="book-navigation" aria-label="Book reviews">
+          {{ with $reviews.Prev $page }}<a rel="prev" href="{{ .RelPermalink }}" data-open-kind="document" data-open-window-id="document-{{ .File.UniqueID }}" data-open-url="{{ .RelPermalink }}" data-name="{{ .Title }}">← Previous book</a>{{ end }}
+          {{ with $reviews.Next $page }}<a rel="next" href="{{ .RelPermalink }}" data-open-kind="document" data-open-window-id="document-{{ .File.UniqueID }}" data-open-url="{{ .RelPermalink }}" data-name="{{ .Title }}">Next book →</a>{{ end }}
+        </nav>
+      {{ end }}
+    {{ end }}
   </article>
 
   {{ partial "webmentions.html" $page }}

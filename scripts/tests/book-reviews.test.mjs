@@ -61,7 +61,11 @@ A considered review with **formatted text**.
   assert.equal(text(find(book, 'p-author')), 'A. Writer');
   assert.equal(attrs(find(book, 'u-photo')).src, 'https://michael-mckenna.com/books/fixture/cover.svg');
   assert.ok(fs.existsSync(path.join(dest, 'books/fixture/cover.svg')));
-  assert.ok(hasClass(find(review, 'p-author'), 'h-card'), 'review author is distinct from book author');
+  assert.deepEqual(descendants(review).filter(node => node.tagName === 'h1').map(text), ['The Sample Book']);
+  assert.equal(attrs(find(book, 'u-url')).href, 'https://example.org/book');
+  assert.ok(find(find(book, 'u-url'), 'u-photo'));
+  assert.ok(!find(review, 'book-navigation'));
+  assert.ok(hasClass(find(find(review, 'document-header'), 'p-author'), 'h-card'), 'review author is distinct from book author');
   assert.match(text(find(review, 'e-content')), /A considered review/);
   assert.match(read('books/index.html'), /data-book-preview-for=/);
   assert.match(read('books/window.html'), /data-book-list/);
@@ -71,6 +75,21 @@ A considered review with **formatted text**.
   assert.match(read('index.html'), /data-shortcut-id="books"/);
   assert.match(read('rss.xml'), /A sample review/);
   assert.match(read('activity/rss.xml'), /A sample review/);
+
+  for (const [slug, day] of [['older', '14'], ['newer', '16']]) {
+    const sibling = path.join(content, 'books', slug);
+    fs.cpSync(bundle, sibling, { recursive: true });
+    const file = path.join(sibling, 'index.md');
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('2025-01-15', '2025-01-' + day));
+  }
+  result = build();
+  assert.equal(result.status, 0, result.stderr);
+  const links = slug => descendants(find(parse(read('books/' + slug + '/window.html')), 'book-navigation'))
+    .filter(node => node.tagName === 'a').map(node => [attrs(node).rel, attrs(node).href]);
+  assert.deepEqual(links('fixture'), [['prev', '/books/older/'], ['next', '/books/newer/']]);
+  assert.deepEqual(links('older'), [['next', '/books/fixture/']]);
+  assert.deepEqual(links('newer'), [['prev', '/books/fixture/']]);
+  for (const slug of ['older', 'newer']) fs.rmSync(path.join(content, 'books', slug), { recursive: true });
 
   writeReview(4, 'A. Writer', true);
   result = build();
