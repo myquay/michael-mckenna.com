@@ -1,3 +1,5 @@
+<meta name="robots" content="noindex">
+{{ partial "route-meta.html" . }}
 {{ if eq .RelPermalink "/micropub/" }}
   {{ partial "micropub-window.html" . }}
 {{ else if eq .RelPermalink "/about/" }}

@@ -1,6 +1,6 @@
 import { bindBookViews, showBookPreview, syncBookViews } from "./win95/books.mjs";
 import { bindSelectableItem, selectExclusive } from "./win95/core/selection.mjs";
-import { clamp, constrainWindowBounds } from "./win95/core/geometry.mjs";
+import { clamp, constrainWindowBounds, resizeExplorerColumns } from "./win95/core/geometry.mjs";
 import {
   allocateExplorerInstanceId,
   createExplorerSession,
@@ -14,7 +14,8 @@ import { normalizePath, readExplorerRouteIndex, resolveExplorerWindowId } from "
 import {
   isVisibleNonModalWindow,
   migrateOsState as migrateStoredOsState,
-  resolveMaximizedRouteOwner
+  resolveActiveRouteOwner,
+  routePresentation
 } from "./win95/core/state.mjs";
 import {
   buildMonthCalendar,
@@ -113,9 +114,24 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     ? document.body?.dataset.pageWindowId || null
     : null;
   let overlayRouteOwnerId = null;
-  let routeOwnerWindowId = window.history.state?.presentation === "maximized"
-    ? window.history.state?.windowId || null
-    : null;
+  const routeMetadata = new Map();
+  const rememberRouteMetadata = (url, source) => {
+    routeMetadata.set(url, {
+      title: source.title,
+      description: source.querySelector('meta[name="description"]').content,
+      canonical: source.querySelector('link[rel="canonical"]').href
+    });
+  };
+  rememberRouteMetadata(normalizePath(document.body.dataset.pageUrl), document);
+
+  const applyRouteMetadata = (url) => {
+    const metadata = routeMetadata.get(url);
+    if (!metadata) return;
+    document.title = metadata.title;
+    document.querySelector('meta[name="description"]').content = metadata.description;
+    document.querySelector('link[rel="canonical"]').href = metadata.canonical;
+  };
+
   const latestWindowActivations = new Map();
   const latestExplorerNavigations = new Map();
   let wizardStep = 0;
@@ -451,16 +467,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     .filter(isVisibleWindow)
     .sort((a, b) => (b.z || 0) - (a.z || 0));
 
-  const resolveRouteOwner = () => {
-    const owner = resolveMaximizedRouteOwner(
-      osState.windows,
-      routeOwnerWindowId,
-      osState.activeWindowId,
-      modalWindowKind
-    );
-    routeOwnerWindowId = owner?.id || null;
-    return owner;
-  };
+  const resolveRouteOwner = () => resolveActiveRouteOwner(
+    osState.windows, osState.activeWindowId, overlayRouteOwnerId, modalWindowKind
+  );
 
   const routeSnapshot = () => {
     const directModal = osState.windows[directModalRouteId];
@@ -468,7 +477,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     const owner = resolveRouteOwner();
     const target = directModalIsActive
       ? normalizePath(directModal.url)
-      : owner?.state === "maximized" ? normalizePath(owner.url) : desktopUrl;
+      : owner ? normalizePath(owner.url) : desktopUrl;
 
     return {
       owner,
@@ -476,13 +485,14 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       state: {
         michael95WindowRoute: true,
         windowId: owner?.id || null,
+        contentWindowId: owner?.contentWindowId || null,
         presentation: owner?.state || null,
         modalWindowId: directModalIsActive ? directModal.id : null
       }
     };
   };
 
-  const syncUrlToWindowStack = ({ mode = "push" } = {}) => {
+  const syncUrlToWindowStack = ({ mode = "replace" } = {}) => {
     if (mode === "none") {
       return;
     }
@@ -490,8 +500,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     const { target, state } = routeSnapshot();
     const current = normalizePath(window.location.pathname);
 
+    applyRouteMetadata(target);
     if (target === current) {
-      window.history.replaceState(state, "", target);
+      window.history.replaceState(state, "");
       return;
     }
 
@@ -515,16 +526,13 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       ...app,
       ...bounds,
       capabilities: { ...defaultCapabilities, ...(app.capabilities || {}) },
-      state: isModalApplication(app) ? "normal" : "maximized",
+      state: routePresentation(app, window.history.state),
       previousState: "normal",
       restoreBounds,
       z: nextWindowZ()
     };
 
     rememberTaskbarOrder(app.id);
-    if (!isModalApplication(app)) {
-      routeOwnerWindowId = app.id;
-    }
     focusWindowState(app.id, { save: false });
     saveOsState();
     applyWindowState();
@@ -553,16 +561,12 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     item.z = nextWindowZ();
     osState.activeWindowId = appId;
 
-    if (!isModalApplication(item) && item.state === "maximized") {
-      routeOwnerWindowId = appId;
-    }
-
     if (save) {
       saveOsState();
       applyWindowState();
 
       if (!isModalApplication(item) || lostDirectModalFocus) {
-        syncUrlToWindowStack({ mode: lostDirectModalFocus ? "replace" : "push" });
+        syncUrlToWindowStack();
       }
     }
   };
@@ -576,9 +580,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     const preferredOwner = osState.windows[overlayRouteOwnerId];
     directModalRouteId = null;
-    osState.activeWindowId = !isCompactMode() && isVisibleWindow(preferredOwner)
+    osState.activeWindowId = isVisibleWindow(preferredOwner)
       ? preferredOwner.id
-      : isCompactMode() ? null : visibleNonModalWindows()[0]?.id || null;
+      : visibleNonModalWindows()[0]?.id || null;
     overlayRouteOwnerId = null;
     saveOsState();
     applyWindowState();
@@ -613,19 +617,14 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       directModalRouteId = null;
     }
 
-    if (routeOwnerWindowId === appId) {
-      routeOwnerWindowId = null;
-    }
-
     delete osState.windows[appId];
     delete osState.explorers[appId];
 
     if (removedActiveWindow) {
-      osState.activeWindowId = !isCompactMode()
-        && removedModal
+      osState.activeWindowId = removedModal
         && isVisibleWindow(preferredOwner)
         ? preferredOwner.id
-        : isCompactMode() ? null : visibleNonModalWindows()[0]?.id || null;
+        : visibleNonModalWindows()[0]?.id || null;
     }
 
     if (removedModal) {
@@ -634,7 +633,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     saveOsState();
     applyWindowState();
-    syncUrlToWindowStack({ mode: removedModal || removedDirectModalRoute ? "replace" : "push" });
+    syncUrlToWindowStack();
   };
 
   const minimizeWindowState = (appId) => {
@@ -647,14 +646,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     item.previousState = item.state === "minimized" ? item.previousState || "normal" : item.state;
     item.state = "minimized";
 
-    if (routeOwnerWindowId === appId) {
-      routeOwnerWindowId = null;
-    }
-
     if (osState.activeWindowId === appId) {
-      osState.activeWindowId = isCompactMode()
-        ? null
-        : visibleNonModalWindows().find((windowState) => windowState.id !== appId)?.id || null;
+      osState.activeWindowId = visibleNonModalWindows()[0]?.id || null;
     }
 
     saveOsState();
@@ -673,9 +666,6 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       const restoreBounds = item.restoreBounds || defaultWindowBounds(appId);
       Object.assign(item, clampWindowBounds(appId, restoreBounds));
       item.state = "normal";
-      if (routeOwnerWindowId === appId) {
-        routeOwnerWindowId = null;
-      }
     } else {
       item.restoreBounds = clampWindowBounds(appId, {
         x: item.x,
@@ -684,7 +674,6 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         height: item.height
       });
       item.state = "maximized";
-      routeOwnerWindowId = appId;
     }
 
     focusWindowState(appId, { save: false });
@@ -693,39 +682,42 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     syncUrlToWindowStack();
   };
 
+  // A fresh visit should show the requested page, even with an existing desktop.
+  // Keep other windows available on the taskbar without covering the new page.
+  const showDesktop = (historyState) => {
+    const shell = osState.windows[historyState?.windowId];
+    const owner = shell?.url === desktopUrl && !isModalApplication(shell) ? shell : null;
+    for (const item of visibleNonModalWindows()) {
+      if (item === owner) continue;
+      item.previousState = item.state;
+      item.state = "minimized";
+    }
+    directModalRouteId = null;
+    overlayRouteOwnerId = null;
+    osState.activeWindowId = owner?.id || null;
+    if (owner) {
+      owner.state = routePresentation(owner, historyState);
+      owner.z = nextWindowZ();
+    }
+  };
+
   const syncPageToOsState = () => {
     const pageUrl = normalizePath(document.body?.dataset.pageUrl);
+    const historyState = window.history.state;
 
     if (isDesktopPath()) {
-      const historyWindow = osState.windows[window.history.state?.windowId];
-      const persistedActive = osState.windows[osState.activeWindowId];
-      const normalWindow = visibleNonModalWindows().find((item) => item.state === "normal");
-      const shouldShowDesktop = isCompactMode() && !historyWindow && !persistedActive;
-      const owner = shouldShowDesktop ? null : historyWindow && !isModalApplication(historyWindow)
-        ? historyWindow
-        : persistedActive?.state === "normal" && !isModalApplication(persistedActive)
-          ? persistedActive
-          : normalWindow || (isVisibleWindow(persistedActive)
-            ? persistedActive
-            : visibleNonModalWindows()[0] || null);
-
-      directModalRouteId = null;
-      overlayRouteOwnerId = null;
-      routeOwnerWindowId = null;
-      osState.activeWindowId = owner?.id || null;
-
-      if (owner) {
-        if (window.history.state?.presentation === "normal") {
-          owner.state = "normal";
-          owner.previousState = "normal";
-        }
-
-        owner.z = nextWindowZ();
-      }
-
+      showDesktop(historyState);
       saveOsState();
-      syncUrlToWindowStack({ mode: "replace" });
+      syncUrlToWindowStack();
       return;
+    }
+
+    if (!historyState?.michael95WindowRoute) {
+      for (const item of visibleNonModalWindows()) {
+        if (normalizePath(item.url) === pageUrl) continue;
+        item.previousState = item.state;
+        item.state = "minimized";
+      }
     }
 
     const app = Object.values(applications).find((item) => normalizePath(item.url) === pageUrl);
@@ -807,7 +799,11 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         throw error;
       });
 
-      windowFragmentCache.set(routeUrl, request);
+      windowFragmentCache.set(routeUrl, request.then((fragment) => {
+        rememberRouteMetadata(routeUrl, fragment);
+        if (normalizePath(window.location.pathname) === routeUrl) applyRouteMetadata(routeUrl);
+        return fragment;
+      }));
     }
 
     return windowFragmentCache.get(routeUrl);
@@ -1110,9 +1106,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     osState.activeWindowId = item.id;
     directModalRouteId = isModalApplication(item) ? item.id : null;
     saveOsState();
-    window.location.assign(isModalApplication(item) || item.state === "maximized"
-      ? item.url
-      : desktopUrl);
+    window.location.assign(item.url);
   };
 
   const activateWindow = (appId, { requestedState, historyMode = "push", directModal = false } = {}) => {
@@ -1145,10 +1139,6 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
       osState.windows[appId] = { ...proposed, z: nextWindowZ() };
       osState.activeWindowId = appId;
-
-      if (!isModalApplication(proposed) && proposed.state === "maximized") {
-        routeOwnerWindowId = appId;
-      }
 
       if (isModalApplication(proposed)) {
         overlayRouteOwnerId = priorOwnerId;
@@ -1188,7 +1178,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     const proposed = proposedWindowState(appId, requestedState);
 
     try {
-      await activateWindow(appId, { requestedState });
+      await activateWindow(appId, { requestedState, historyMode: "replace" });
     } catch {
       fallbackWindowNavigation(proposed);
     }
@@ -1200,62 +1190,28 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       .filter((item) => !appWindows.some((windowEl) => windowEl.dataset.windowId === item.id
         && normalizePath(windowEl.dataset.windowUrl) === normalizePath(item.url)));
 
-    if (isDesktopPath()) {
-      await Promise.allSettled(missingVisibleWindows.map((item) => hydrateWindowDom(item)));
-      applyWindowState();
-      return;
-    }
-
-    await Promise.allSettled(missingVisibleWindows.map(async (item) => {
-      const fragmentDocument = await fetchWindowFragment(item.url);
-      registerFragmentApplications(fragmentDocument);
-    }));
+    await Promise.allSettled(missingVisibleWindows.map((item) => hydrateWindowDom(item)));
+    applyWindowState();
   };
 
   const activateRouteUrl = async (url, historyState = window.history.state) => {
     const routeUrl = normalizePath(url);
+    if (directModalRouteId) delete osState.windows[directModalRouteId];
 
-    if (routeUrl === desktopUrl) {
-      const departingModalId = directModalRouteId;
-
-      if (departingModalId) {
-        delete osState.windows[departingModalId];
-      }
-
-      directModalRouteId = null;
-      overlayRouteOwnerId = null;
-      routeOwnerWindowId = null;
-      const historyWindow = osState.windows[historyState?.windowId];
-      const persistedActive = osState.windows[osState.activeWindowId];
-      const normalWindow = visibleNonModalWindows().find((item) => item.state === "normal");
-      const shouldShowDesktop = isCompactMode() && !historyWindow && !persistedActive;
-      const owner = shouldShowDesktop ? null : historyWindow && !isModalApplication(historyWindow)
-        ? historyWindow
-        : persistedActive?.state === "normal" && !isModalApplication(persistedActive)
-          ? persistedActive
-          : normalWindow || (isVisibleWindow(persistedActive)
-            ? persistedActive
-            : visibleNonModalWindows()[0] || null);
-
-      if (owner && historyState?.presentation === "normal") {
-        owner.state = "normal";
-        owner.previousState = "normal";
-      }
-
-      osState.activeWindowId = owner?.id || null;
-
-      if (owner) {
-        owner.z = nextWindowZ();
-      }
-
+    // My Computer and the drive share "/" with the desktop.
+    const shellId = routeUrl === desktopUrl && ["my-computer", "my-documents"].includes(historyState?.contentWindowId)
+      ? historyState.contentWindowId : null;
+    if (routeUrl === desktopUrl && !shellId) {
+      showDesktop(historyState);
       saveOsState();
-      await hydratePersistedWindows();
       applyWindowState();
+      syncUrlToWindowStack();
       return;
     }
 
     const fragmentDocument = await fetchWindowFragment(routeUrl);
-    const sourceWindow = fragmentDocument.querySelector("[data-window-id]");
+    if (normalizePath(window.location.pathname) !== routeUrl) return;
+    const sourceWindow = fragmentDocument.querySelector(shellId ? `[data-window-id="${shellId}"]` : "[data-window-id]");
     const routeWindowId = sourceWindow?.dataset.windowId;
 
     if (!routeWindowId || !sourceWindow) {
@@ -1263,7 +1219,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
 
     const app = readWindowMetadata(sourceWindow);
-    const isExplorerRoute = Boolean(sourceWindow.querySelector("[data-explorer-list]"));
+    const isExplorerRoute = sourceWindow.classList.contains("explorer-window");
     const historyInstance = osState.windows[historyState?.windowId];
     const instanceId = isExplorerRoute && historyState?.windowId && (!historyInstance || isExplorerWindowId(historyState.windowId))
       ? historyState.windowId
@@ -1285,7 +1241,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     osState.windows[instanceId] = {
       ...existing,
       ...applications[instanceId],
-      state: isModalApplication(applications[instanceId]) ? "normal" : "maximized",
+      ...restoreBounds,
+      state: routePresentation(instanceApp, historyState),
       previousState: "normal",
       restoreBounds,
       z: nextWindowZ()
@@ -1297,14 +1254,17 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     } else {
       overlayRouteOwnerId = null;
       directModalRouteId = null;
-      routeOwnerWindowId = instanceId;
     }
 
+    if (isExplorerRoute) {
+      osState.explorers[instanceId] = navigateExplorerSession(osState.explorers[instanceId], routeUrl);
+    }
     osState.activeWindowId = instanceId;
     rememberTaskbarOrder(instanceId);
     saveOsState();
     await hydrateWindowDom(osState.windows[instanceId]);
     applyWindowState();
+    syncUrlToWindowStack();
   };
 
   function renderTaskbar() {
@@ -1672,11 +1632,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       }
 
       applyWindowState();
-      syncUrlToWindowStack();
+      syncUrlToWindowStack({ mode: "push" });
     }).catch(() => {
-      if (sourceWindow.state === "maximized") {
-        window.location.assign(destination.href);
-      }
+      window.location.assign(destination.href);
     });
     return true;
   };
@@ -1747,6 +1705,17 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     context.tree.dataset.treeBound = "true";
   };
 
+  const selectExplorerFile = (context, item) => {
+    selectExclusive(context.fileItems, item);
+    const status = context.windowEl.querySelector(".explorer-statusbar span:last-child");
+    if (!status || context.list.hasAttribute("data-book-list")) return;
+
+    status.dataset.idleText ??= status.textContent;
+    const text = item ? item.dataset.name : status.dataset.idleText;
+    if (status.textContent !== text) status.textContent = text;
+    status.title = text;
+  };
+
   const bindExplorerView = (context) => {
     if (!context?.list) {
       return;
@@ -1760,13 +1729,19 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       context.panes?.style.setProperty("--tree-pane-width", `${layout.paneWidth}px`);
     }
 
-    if (Number.isFinite(layout.typeWidth)) {
-      context.list.style.setProperty("--file-type-width", `${layout.typeWidth}px`);
+    if (context.columnResizers.length) {
+      const types = new Set(context.fileItems.map(fileType));
+      context.list.classList.toggle("is-single-type", types.size === 1);
+      context.windowEl.querySelector(".explorer-statusbar span:last-child")?.setAttribute("role", "status");
     }
 
-    if (Number.isFinite(layout.dateWidth)) {
-      context.list.style.setProperty("--file-date-width", `${layout.dateWidth}px`);
-    }
+    const applyColumnWidths = () => {
+      for (const column of ["type", "date"]) {
+        const width = layout[column + "Width"];
+        context.list.style.setProperty("--file-" + column + "-width", Number.isFinite(width) ? width + "px" : "");
+      }
+    };
+    applyColumnWidths();
 
     if (context.paneResizer && context.paneResizer.dataset.explorerResizeBound !== "true") {
       const resizePane = (width) => {
@@ -1830,48 +1805,45 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         return;
       }
 
+      const column = handle.dataset.fileColumnResizer;
+      const header = handle.closest(".file-header");
+      const measure = () => ({
+        nameWidth: header.querySelector(".file-header-name").getBoundingClientRect().width,
+        typeWidth: header.querySelector(".file-header-type").getBoundingClientRect().width,
+        dateWidth: header.querySelector(".file-header-date").getBoundingClientRect().width
+      });
+      const resize = (widths, delta) => {
+        Object.assign(layout, resizeExplorerColumns(column, widths, delta));
+        applyColumnWidths();
+      };
+
       let columnDrag = null;
       handle.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0 || isCompactMode()) {
-          return;
-        }
-
-        const header = handle.closest(".file-header");
-        const typeWidth = header?.querySelector(".file-header-type")?.getBoundingClientRect().width || 120;
-        const dateWidth = header?.querySelector(".file-header-date")?.getBoundingClientRect().width || 132;
-        const nameWidth = header?.querySelector(".file-header-name")?.getBoundingClientRect().width || 149;
-
+        if (event.button !== 0 || isCompactMode()) return;
         event.preventDefault();
-        event.stopPropagation();
         handle.setPointerCapture(event.pointerId);
-        columnDrag = {
-          pointerId: event.pointerId,
-          startX: event.clientX,
-          nameWidth,
-          typeWidth,
-          dateWidth
-        };
+        columnDrag = { pointerId: event.pointerId, startX: event.clientX, widths: measure() };
       });
 
       handle.addEventListener("pointermove", (event) => {
-        if (columnDrag?.pointerId !== event.pointerId) {
-          return;
-        }
+        if (columnDrag?.pointerId !== event.pointerId) return;
+        resize(columnDrag.widths, event.clientX - columnDrag.startX);
+      });
 
-        const delta = event.clientX - columnDrag.startX;
-        if (handle.dataset.fileColumnResizer === "name") {
-          const maximumTypeWidth = Math.max(72, columnDrag.nameWidth + columnDrag.typeWidth - 149);
-          layout.typeWidth = Math.round(clamp(columnDrag.typeWidth - delta, 72, maximumTypeWidth));
-        } else {
-          const nextTypeWidth = clamp(columnDrag.typeWidth + delta, 72, columnDrag.typeWidth + columnDrag.dateWidth - 92);
-          layout.typeWidth = Math.round(nextTypeWidth);
-          layout.dateWidth = Math.round(columnDrag.typeWidth + columnDrag.dateWidth - nextTypeWidth);
-        }
+      handle.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        resize(measure(), event.key === "ArrowLeft" ? -8 : 8);
+        saveOsState();
+      });
 
-        context.list.style.setProperty("--file-type-width", `${layout.typeWidth}px`);
-        if (Number.isFinite(layout.dateWidth)) {
-          context.list.style.setProperty("--file-date-width", `${layout.dateWidth}px`);
-        }
+      handle.addEventListener("click", (event) => {
+        // Keyboard activation or a double-click restores the default layout.
+        if (event.detail === 1) return;
+        delete layout.typeWidth;
+        delete layout.dateWidth;
+        applyColumnWidths();
+        saveOsState();
       });
 
       const finishColumnResize = (event) => {
@@ -1885,6 +1857,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
       handle.addEventListener("pointerup", finishColumnResize);
       handle.addEventListener("pointercancel", finishColumnResize);
+      handle.addEventListener("lostpointercapture", finishColumnResize);
       handle.dataset.explorerResizeBound = "true";
     });
 
@@ -1930,10 +1903,11 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         return;
       }
 
+      if (!context.list.hasAttribute("data-book-list")) item.title = item.dataset.name;
       item.dataset.explorerItemBound = "true";
       item.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
-        selectExclusive(context.fileItems, item);
+        selectExplorerFile(context, item);
         if (isCompactMode() || context.list.hasAttribute("data-book-list") || context.list.dataset.view !== "icons") return;
 
         item.focus({ preventScroll: true });
@@ -1970,7 +1944,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
       bindSelectableItem(item, {
         select: () => {
-          selectExclusive(context.fileItems, item);
+          selectExplorerFile(context, item);
           showBookPreview(context, item);
         },
         isCompact: isCompactMode,
@@ -3279,7 +3253,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
     const list = event.target.closest("[data-explorer-list]");
     if (list && !event.target.closest("[data-file-item], .file-header")) {
-      selectExclusive(Array.from(list.querySelectorAll("[data-file-item]")), null);
+      const context = explorerContexts.find((candidate) => candidate.list === list);
+      if (context) selectExplorerFile(context, null);
     }
   });
 

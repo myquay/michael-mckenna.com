@@ -199,7 +199,9 @@
 }
 
 .file-list {
-  --file-date-width: 132px;
+  --file-date-width: 110px;
+  --type-track: var(--file-type-width);
+  --file-columns: var(--file-icon-width) minmax(149px, 1fr) var(--type-track) var(--file-date-width);
   --file-icon-width: 31px;
   --file-type-width: 120px;
   align-content: start;
@@ -213,12 +215,25 @@
   position: relative;
 }
 
+.file-list.is-single-type {
+  --type-track: 0px;
+}
+
+.file-list.is-single-type .file-header-type,
+.file-list.is-single-type .file-type {
+  display: none;
+}
+
+.file-list[data-view="details"] :is(.file-header-date, .file-date) {
+  grid-column: 4;
+}
+
 .file-header {
   background: var(--surface);
   display: none;
   font-size: var(--ui-font-size);
-  grid-template-columns: var(--file-icon-width) minmax(149px, 1fr) var(--file-type-width) var(--file-date-width);
-  min-width: 430px;
+  grid-template-columns: var(--file-columns);
+  min-width: 0;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -240,14 +255,21 @@
 }
 
 .file-column-resizer {
-  bottom: 2px;
+  background: transparent;
+  border: 0;
+  bottom: 0;
+  padding: 0;
   cursor: col-resize;
   position: absolute;
-  right: -3px;
-  top: 2px;
+  right: 0;
+  top: 0;
   touch-action: none;
-  width: 7px;
+  width: 9px;
   z-index: 3;
+}
+
+.file-column-resizer:focus-visible {
+  outline-offset: -2px;
 }
 
 .file-item {
@@ -298,7 +320,7 @@
 
 .file-list[data-view="details"] {
   align-content: start;
-  grid-template-columns: minmax(430px, 1fr);
+  grid-template-columns: minmax(calc(var(--file-icon-width) + 149px + var(--type-track) + var(--file-date-width)), 1fr);
   padding: 4px;
 }
 
@@ -307,9 +329,9 @@
 }
 
 .file-list[data-view="details"] .file-item {
-  grid-template-columns: var(--file-icon-width) minmax(149px, 1fr) var(--file-type-width) var(--file-date-width);
+  grid-template-columns: var(--file-columns);
   min-height: var(--ui-row-height);
-  min-width: 430px;
+  min-width: 0;
   padding: 2px 0;
 }
 
@@ -421,6 +443,10 @@
   grid-template-columns: minmax(130px, 1fr) minmax(120px, 1fr);
   min-height: var(--ui-control-height);
   padding-top: 3px;
+}
+
+.explorer-window .explorer-statusbar {
+  grid-template-columns: max-content minmax(0, 1fr);
 }
 
 .explorer-statusbar span {

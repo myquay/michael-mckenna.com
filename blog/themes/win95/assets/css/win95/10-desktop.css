@@ -8,6 +8,7 @@
 }
 
 .desktop-shortcut {
+  text-decoration: none;
   align-items: center;
   background: transparent;
   border: 0;

@@ -180,9 +180,34 @@ if (!fs.existsSync(activityFeedPath) || !/<item>/.test(fs.readFileSync(activityF
 }
 
 const windowFragments = outputFiles.filter((file) => path.basename(file) === "window.html");
+for (const route of ["blog", "photos", "about", "ai-policy", "books", "first-webpage"]) {
+  if (!homePage.includes(`href="/${route}/" data-shortcut-id=`)) {
+    throw new Error(`Missing crawlable desktop link for /${route}/`);
+  }
+}
+if (fs.readFileSync(path.join(buildRoot, "sitemap.xml"), "utf8").includes("/window.html")) {
+  throw new Error("Window fragments must stay out of the sitemap");
+}
+for (const file of windowFragments) {
+  const fragment = fs.readFileSync(file, "utf8");
+  const page = fs.readFileSync(path.join(path.dirname(file), "index.html"), "utf8");
+  const route = "/" + path.relative(buildRoot, file).split(path.sep).join("/").replace(/window\.html$/, "");
+  if (!page.includes(`rel="canonical" href="https://michael-mckenna.com${route}"`)) {
+    throw new Error(`Unexpected canonical URL for ${route}`);
+  }
+  const noindex = '<meta name="robots" content="noindex">';
+  if (!fragment.includes(noindex) || page.includes(noindex)) {
+    throw new Error(`Incorrect indexing policy for ${file}`);
+  }
+  for (const pattern of [/<title>.*?<\/title>/s, /<meta name="description"[^>]*>/, /<link rel="canonical"[^>]*>/]) {
+    const tag = page.match(pattern)?.[0];
+    if (!tag || !fragment.includes(tag)) throw new Error(`Metadata mismatch in ${file}: ${tag}`);
+  }
+}
+
 const incompatibleWindowFragments = windowFragments.filter((file) => {
   const source = fs.readFileSync(file, "utf8");
-  return source.includes("data-window-id=") && !source.includes('data-window-contract-version="3"');
+  return source.includes("data-window-id=") && !source.includes('data-window-contract-version="4"');
 });
 
 if (incompatibleWindowFragments.length > 0) {

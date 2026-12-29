@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { constrainWindowBounds } from "../../blog/themes/win95/assets/js/win95/core/geometry.mjs";
+import { constrainWindowBounds, resizeExplorerColumns } from "../../blog/themes/win95/assets/js/win95/core/geometry.mjs";
 import {
   allocateExplorerInstanceId,
   createExplorerSession,
@@ -15,7 +15,8 @@ import { normalizePath, readExplorerRouteIndex, resolveExplorerWindowId } from "
 import {
   isVisibleNonModalWindow,
   migrateOsState,
-  resolveMaximizedRouteOwner
+  resolveActiveRouteOwner,
+  routePresentation
 } from "../../blog/themes/win95/assets/js/win95/core/state.mjs";
 import {
   buildMonthCalendar,
@@ -208,18 +209,27 @@ test("does not treat a missing window as a visible route owner", () => {
   assert.equal(isVisibleNonModalWindow({ state: "maximized", windowKind: "normal" }), true);
 });
 
-test("keeps URL ownership with an eligible maximized window", () => {
+test("only the active content window or a dialog's owner supplies the route", () => {
   const windows = {
-    normal: { id: "normal", state: "normal", z: 30 },
-    first: { id: "first", state: "maximized", z: 10 },
-    second: { id: "second", state: "maximized", z: 20 },
-    minimized: { id: "minimized", state: "minimized", z: 40 }
+    post: { id: "post", state: "normal", z: 10 },
+    folder: { id: "folder", state: "maximized", z: 20 },
+    dialog: { id: "dialog", state: "normal", windowKind: "modal" },
+    hidden: { id: "hidden", state: "minimized" }
   };
+  assert.equal(resolveActiveRouteOwner(windows, "post", "folder"), windows.post);
+  assert.equal(resolveActiveRouteOwner(windows, "folder"), windows.folder);
+  assert.equal(resolveActiveRouteOwner(windows, "dialog", "post"), windows.post);
+  assert.equal(resolveActiveRouteOwner(windows, "dialog", "hidden"), null);
+  assert.equal(resolveActiveRouteOwner(windows, "hidden"), null);
+  assert.equal(resolveActiveRouteOwner(windows, null), null);
+});
 
-  assert.equal(resolveMaximizedRouteOwner(windows, "first", "normal")?.id, "first");
-  assert.equal(resolveMaximizedRouteOwner(windows, null, "first")?.id, "first");
-  assert.equal(resolveMaximizedRouteOwner(windows, null, "normal")?.id, "second");
-  assert.equal(resolveMaximizedRouteOwner({ normal: windows.normal }, null, "normal"), null);
+test("direct visits maximise content, while history restores a matching floating window", () => {
+  const entry = { michael95WindowRoute: true, windowId: "post", presentation: "normal" };
+  assert.equal(routePresentation({ id: "post" }, null), "maximized");
+  assert.equal(routePresentation({ id: "post" }, entry), "normal");
+  assert.equal(routePresentation({ id: "other" }, entry), "maximized");
+  assert.equal(routePresentation({ windowKind: "modal" }, null), "normal");
 });
 
 test("constrains window size and position to the viewport", () => {
@@ -311,4 +321,18 @@ test("Micropub callback binding starts before desktop route synchronization", ()
   assert.notEqual(callbackBinding, -1);
   assert.notEqual(routeSynchronization, -1);
   assert.ok(callbackBinding < routeSynchronization);
+});
+
+test("Name divider resizes Published when Type is hidden and preserves minimum widths", () => {
+  const widths = { nameWidth: 380, typeWidth: 0, dateWidth: 110 };
+  assert.deepEqual(resizeExplorerColumns("name", widths, -40), { dateWidth: 150 });
+  assert.deepEqual(resizeExplorerColumns("name", widths, 100), { dateWidth: 92 });
+  assert.deepEqual(resizeExplorerColumns("name", widths, -400), { dateWidth: 310 });
+});
+
+test("mixed folders resize only adjacent columns", () => {
+  const widths = { nameWidth: 260, typeWidth: 120, dateWidth: 110 };
+  assert.deepEqual(resizeExplorerColumns("name", widths, 80), { typeWidth: 72 });
+  assert.deepEqual(resizeExplorerColumns("type", widths, -70), { typeWidth: 72, dateWidth: 158 });
+  assert.deepEqual(resizeExplorerColumns("type", widths, 30), { typeWidth: 138, dateWidth: 92 });
 });
