@@ -186,6 +186,15 @@
     font-size: 13px;
   }
 
+  [data-menu-parent] > .submenu,
+  #start-programs, #start-categories {
+    max-height: none;
+    min-width: 0;
+    overflow: visible;
+    position: static;
+    width: auto;
+  }
+
   .submenu {
     grid-column: 1 / -1;
     left: auto;

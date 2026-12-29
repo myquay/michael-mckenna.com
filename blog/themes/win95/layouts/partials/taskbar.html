@@ -3,11 +3,13 @@
 <nav class="start-menu" id="start-menu" aria-label="Start menu">
   <div class="start-rail"><span><strong>Windows</strong><span class="start-version">95</span></span></div>
   <div class="start-items">
-    <div class="start-item" role="button" tabindex="0" data-menu-parent>
-      <img src="/images/win95-icons/w95_37.ico" alt="">
-      <span class="start-item-label">Programs</span>
-      <span class="start-arrow" aria-hidden="true"></span>
-      <span class="submenu" role="menu" aria-label="Programs submenu">
+    <div data-menu-parent>
+      <button class="start-item" type="button" aria-expanded="false" aria-controls="start-programs">
+        <img src="/images/win95-icons/w95_37.ico" alt="">
+        <span class="start-item-label">Programs</span>
+        <span class="start-arrow" aria-hidden="true"></span>
+      </button>
+      <div class="submenu" id="start-programs">
         {{ $browser := site.GetPage "/first-webpage" }}
         {{ $browserFile := partial "file-metadata.html" (dict "page" $browser) }}
         <a class="submenu-item" href="{{ $browser.RelPermalink }}" data-launch-application data-shortcut-window-id="{{ $browserFile.application }}" data-shortcut-url="{{ $browser.RelPermalink }}" data-shortcut-restore="previous"><img src="{{ $browserFile.icon }}" alt="">The Internet</a>
@@ -18,14 +20,19 @@
             {{ end }}
           {{ end }}
         {{ end }}
-      </span>
+      </div>
     </div>
 
-    <button class="start-item" type="button" disabled>
-      <img src="/images/win95-icons/w95_22.ico" alt="">
-      <span class="start-item-label">Settings</span>
-      <span class="start-arrow" aria-hidden="true"></span>
-    </button>
+    {{ range slice (dict "id" "recent" "name" "Recent Articles" "icon" "2") (dict "id" "favourites" "name" "Favourites" "icon" "star") (dict "id" "categories" "name" "Categories" "icon" "4") }}
+      <div data-menu-parent>
+        <button class="start-item" type="button" aria-expanded="false" aria-controls="start-{{ .id }}">
+          {{ if eq .icon "star" }}<span class="start-star" aria-hidden="true">★</span>{{ else }}<img src="/images/win95-icons/w95_{{ .icon }}.ico" alt="">{{ end }}
+          <span class="start-item-label">{{ .name }}</span>
+          <span class="start-arrow" aria-hidden="true"></span>
+        </button>
+        <div class="submenu article-menu" id="start-{{ .id }}"></div>
+      </div>
+    {{ end }}
 
     <div class="start-find">
       <button class="start-item" type="button" data-start-action="find" aria-keyshortcuts="F3" aria-haspopup="dialog">
@@ -54,13 +61,15 @@
 
     <div class="start-separator"></div>
 
-    <button class="start-item" type="button" disabled>
+    <button class="start-item" type="button" data-start-action="shutdown" aria-haspopup="dialog">
       <img src="/images/win95-icons/w95_28.ico" alt="">
       <span class="start-item-label">Shut Down...</span>
       <span></span>
     </button>
   </div>
 </nav>
+{{ partialCached "start-articles.html" site.Home }}
+{{ partial "shutdown.html" . }}
 
 <footer class="taskbar" aria-label="Taskbar">
   <button class="start-button" id="start-button" type="button" aria-expanded="false" aria-controls="start-menu">
