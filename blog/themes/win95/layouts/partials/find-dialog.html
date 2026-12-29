@@ -1,0 +1,43 @@
+<section class="setup-window find-dialog" id="find-dialog" data-modal-window="find" role="dialog" aria-modal="true" aria-labelledby="find-title" data-index="{{ (.OutputFormats.Get "FIND").RelPermalink }}">
+  <div class="setup-titlebar" data-modal-titlebar>
+    <span id="find-title"><img src="/images/win95-icons/w95_23.ico" alt="">Find: All Files</span>
+    <button class="setup-close" type="button" aria-label="Close" data-find-close></button>
+  </div>
+  <form autocomplete="off">
+    <div class="find-options">
+      <div class="date-time-tabs" role="tablist" aria-label="Search options">
+        <button type="button" role="tab" class="date-time-tab" id="find-location-tab" aria-controls="find-location" aria-selected="true">Name &amp; Location</button>
+        <button type="button" role="tab" class="date-time-tab" id="find-date-tab" aria-controls="find-date" aria-selected="false" tabindex="-1">Date Published</button>
+        <button type="button" role="tab" class="date-time-tab" id="find-advanced-tab" aria-controls="find-advanced" aria-selected="false" tabindex="-1">Advanced</button>
+      </div>
+      <div class="find-panel" role="tabpanel" id="find-location" aria-labelledby="find-location-tab">
+        <label for="find-query"><u>N</u>amed:</label>
+        <input type="text" id="find-query" name="query" spellcheck="false" maxlength="200">
+        <label for="find-folder"><u>L</u>ook in:</label>
+        <select id="find-folder" name="folder"><option value="">My Computer</option></select>
+        <label class="find-check"><input type="checkbox" name="contents" checked>Search file contents</label>
+      </div>
+      <div class="find-panel" role="tabpanel" id="find-date" aria-labelledby="find-date-tab" hidden>
+        <label for="find-from">From:</label><input id="find-from" name="from" type="date">
+        <label for="find-to">To:</label><input id="find-to" name="to" type="date">
+        <span>Leave either date blank for an open range.</span>
+      </div>
+      <div class="find-panel" role="tabpanel" id="find-advanced" aria-labelledby="find-advanced-tab" hidden>
+        <label for="find-type">Of type:</label>
+        <select id="find-type" name="type"><option value="">All files and folders</option></select>
+        <label class="find-check"><input type="checkbox" name="exact">Exact phrase</label>
+        <label class="find-check"><input type="checkbox" name="matchCase">Match case</label>
+      </div>
+    </div>
+    <div class="find-actions">
+      <button type="submit" class="setup-button is-default"><u>F</u>ind Now</button>
+      <button type="reset" class="setup-button">New Search</button>
+      <button type="button" class="setup-button" data-find-open disabled>Open</button>
+    </div>
+  </form>
+  <div class="find-results">
+    <div class="find-columns"><span>Name</span><span>In Folder</span><span>Published</span></div>
+    <div data-find-results aria-label="Search results" role="group"></div>
+  </div>
+  <footer class="explorer-statusbar"><span role="status" data-find-status></span><span data-find-selection></span></footer>
+</section>

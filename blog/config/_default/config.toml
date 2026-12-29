@@ -61,7 +61,12 @@ disableKinds = ["term", "taxonomy"]
     isHTML = true
     notAlternative = true
 
+[outputFormats.FIND]
+    mediaType = "application/json"
+    baseName = "find"
+    notAlternative = true
+
 [outputs]
-    home = ["HTML", "RSS", "WINDOW"]
+    home = ["HTML", "RSS", "WINDOW", "FIND"]
     section = ["HTML", "RSS", "WINDOW"]
     page = ["HTML", "WINDOW"]

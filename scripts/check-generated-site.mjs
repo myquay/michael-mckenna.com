@@ -188,10 +188,16 @@ for (const route of ["blog", "photos", "about", "ai-policy", "books", "first-web
 if (fs.readFileSync(path.join(buildRoot, "sitemap.xml"), "utf8").includes("/window.html")) {
   throw new Error("Window fragments must stay out of the sitemap");
 }
+const findEntries = JSON.parse(fs.readFileSync(path.join(buildRoot, "find.json"), "utf8"));
+const findUrls = new Set(findEntries.map((entry) => entry.url));
+if (findUrls.size !== findEntries.length || findUrls.size !== windowFragments.length - 1) {
+  throw new Error("Find must contain each public window route except the desktop exactly once");
+}
 for (const file of windowFragments) {
   const fragment = fs.readFileSync(file, "utf8");
   const page = fs.readFileSync(path.join(path.dirname(file), "index.html"), "utf8");
   const route = "/" + path.relative(buildRoot, file).split(path.sep).join("/").replace(/window\.html$/, "");
+  if (file !== desktopContextPath && !findUrls.has(route)) throw new Error(`Find is missing ${route}`);
   if (!page.includes(`rel="canonical" href="https://michael-mckenna.com${route}"`)) {
     throw new Error(`Unexpected canonical URL for ${route}`);
   }

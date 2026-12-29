@@ -27,11 +27,18 @@
       <span class="start-arrow" aria-hidden="true"></span>
     </button>
 
-    <button class="start-item" type="button" disabled>
-      <img src="/images/win95-icons/w95_23.ico" alt="">
-      <span class="start-item-label">Find</span>
-      <span class="start-arrow" aria-hidden="true"></span>
-    </button>
+    <div class="start-find">
+      <button class="start-item" type="button" data-start-action="find" aria-keyshortcuts="F3" aria-haspopup="dialog">
+        <img src="/images/win95-icons/w95_23.ico" alt="">
+        <span class="start-item-label">Find</span>
+        <span class="start-arrow" aria-hidden="true"></span>
+      </button>
+      <div class="submenu">
+        <button type="button" class="submenu-item" data-start-action="find" aria-haspopup="dialog">
+          <img src="/images/win95-icons/w95_23.ico" alt="">Files or Folders...<span>F3</span>
+        </button>
+      </div>
+    </div>
 
     <button class="start-item" type="button" data-start-action="{{ $aboutFile.application }}">
       <img src="{{ $aboutFile.icon }}" alt="">
