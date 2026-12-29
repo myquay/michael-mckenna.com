@@ -458,3 +458,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.file-list[data-view="details"] {
+  scroll-padding-top: calc(var(--ui-row-height) + 4px);
+}

@@ -1,11 +1,11 @@
 <nav class="window-menu" aria-label="{{ .label }}">
-  <button type="button">File</button>
-  <button type="button">Edit</button>
+  <button type="button" disabled>File</button>
+  <button type="button" disabled>Edit</button>
   {{ with .viewMenuId }}
     {{ partial "view-menu.html" (dict "id" .) }}
   {{ else }}
-    <button type="button">View</button>
+    <button type="button" disabled>View</button>
   {{ end }}
-  <button type="button">Tools</button>
-  <button type="button">Help</button>
+  <button type="button" disabled>Tools</button>
+  <button type="button" disabled>Help</button>
 </nav>
