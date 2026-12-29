@@ -1,3 +1,4 @@
+import { bindContextMenu, desktopGrid, itemMenu } from "./win95/context-menu.mjs";
 import { bindStart } from "./win95/start.mjs";
 import { bindFind } from "./win95/find.mjs";
 import { bindIconNavigation, containDialogTab, moveMenuFocus, navigationTarget, setTabStop, tabStops } from "./win95/core/keyboard.mjs";
@@ -771,9 +772,11 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       return;
     }
 
-    if (document.body?.dataset.pageKind === "explorer") {
+    const restored = osState.windows[historyState?.windowId];
+    const isCopy = app.id.startsWith("document-") && restored?.contentWindowId === app.id && restored.id !== app.id;
+    if (document.body?.dataset.pageKind === "explorer" || isCopy) {
       const routeInstance = [
-        osState.windows[window.history.state?.windowId],
+        restored,
         osState.windows[osState.activeWindowId]
       ].find((item) => item && normalizePath(item.url) === pageUrl);
       const instanceId = routeInstance?.id
@@ -896,29 +899,35 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       return appWindow;
     }
 
-    const replaceReference = (value) => value
-      .split(/\s+/)
-      .map((token) => token === contentWindowId || token.startsWith(`${contentWindowId}-`)
-        ? `${instanceId}${token.slice(contentWindowId.length)}`
-        : token)
-      .join(" ");
-
     appWindow.dataset.windowId = instanceId;
     appWindow.dataset.windowContentId = contentWindowId;
-
-    [appWindow, ...appWindow.querySelectorAll("[id], [aria-controls], [aria-labelledby]")].forEach((element) => {
-      if (element.id && (element.id === contentWindowId || element.id.startsWith(`${contentWindowId}-`))) {
-        element.id = `${instanceId}${element.id.slice(contentWindowId.length)}`;
+    const ids = new Map();
+    const copy = instanceId !== contentWindowId && contentWindowId.startsWith("document-");
+    // Copies can contain headings, footnotes and labels with author-defined IDs.
+    for (const element of [appWindow, ...appWindow.querySelectorAll("[id]")]) {
+      const id = element.id;
+      if (!id) continue;
+      if (id === contentWindowId || id.startsWith(contentWindowId + "-")) {
+        ids.set(id, instanceId + id.slice(contentWindowId.length));
+      } else if (copy) {
+        ids.set(id, instanceId + "-" + id);
       }
-
-      ["aria-controls", "aria-labelledby"].forEach((attribute) => {
-        const value = element.getAttribute(attribute);
-
-        if (value) {
-          element.setAttribute(attribute, replaceReference(value));
-        }
-      });
-    });
+      if (ids.has(id)) element.id = ids.get(id);
+    }
+    const references = ["aria-controls", "aria-labelledby", "aria-describedby", "for"];
+    const selector = references.map(name => "[" + name + "]").join(", ");
+    for (const element of [appWindow, ...appWindow.querySelectorAll(selector)]) {
+      for (const name of references) {
+        const value = element.getAttribute(name);
+        if (value) element.setAttribute(name, value.split(/\s+/).map(token => ids.get(token) || token).join(" "));
+      }
+    }
+    if (copy) {
+      for (const link of appWindow.querySelectorAll('a[href^="#"]')) {
+        const id = link.getAttribute("href").slice(1);
+        if (ids.has(id)) link.setAttribute("href", "#" + ids.get(id));
+      }
+    }
 
     return appWindow;
   };
@@ -1272,7 +1281,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     const app = readWindowMetadata(sourceWindow);
     const isExplorerRoute = sourceWindow.classList.contains("explorer-window");
     const historyInstance = osState.windows[historyState?.windowId];
-    const instanceId = isExplorerRoute && historyState?.windowId && (!historyInstance || isExplorerWindowId(historyState.windowId))
+    const restoreCopy = routeWindowId.startsWith("document-") && historyInstance?.contentWindowId === routeWindowId;
+    const restoreExplorer = isExplorerRoute && historyState?.windowId && (!historyInstance || isExplorerWindowId(historyState.windowId));
+    const instanceId = restoreCopy || restoreExplorer
       ? historyState.windowId
       : isExplorerRoute
         ? allocateExplorerInstanceId([...Object.keys(osState.windows), ...Object.keys(applications)])
@@ -2190,6 +2201,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
+      const previous = document.activeElement;
       const fallback = document.createElement("textarea");
       fallback.value = text;
       fallback.setAttribute("readonly", "");
@@ -2198,9 +2210,12 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       document.body.append(fallback);
       fallback.focus();
       fallback.select();
-      const copied = document.execCommand("copy");
-      fallback.remove();
-      return copied;
+      try {
+        return document.execCommand("copy");
+      } finally {
+        fallback.remove();
+        previous?.focus({ preventScroll: true });
+      }
     }
   };
 
@@ -2893,7 +2908,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
   // Find results carry canonical paths. Resolve the application from the
   // same window fragment used by a desktop shortcut.
-  const openApplication = async (url, targetWindowId, restorePrevious = true) => {
+  const openApplication = async (url, targetWindowId, restorePrevious = true, newWindow = false) => {
     try {
       if (url === desktopUrl) {
         await ensureOsContext();
@@ -2904,9 +2919,13 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       }
       if (!targetWindowId) throw new Error("Missing application for " + url);
       const targetApp = applications[targetWindowId];
-      const windowId = isExplorerWindowId(targetWindowId)
-        ? allocateExplorerInstanceId([...Object.keys(osState.windows), ...Object.keys(applications)])
-        : targetWindowId;
+      const occupied = [...Object.keys(osState.windows), ...Object.keys(applications)];
+      let windowId = targetWindowId;
+      if (isExplorerWindowId(targetWindowId)) {
+        windowId = allocateExplorerInstanceId(occupied);
+      } else if (newWindow && targetWindowId.startsWith("document-") && osState.windows[targetWindowId]) {
+        windowId = allocateExplorerInstanceId(occupied, targetWindowId + "-copy");
+      }
 
       if (windowId !== targetWindowId && targetApp) {
         applications[windowId] = {
@@ -3380,6 +3399,81 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       });
     });
   };
+
+  const arrangeDesktop = (reset) => {
+    const ordered = [...shortcuts];
+    if (!reset) ordered.sort((a, b) => a.textContent.trim().localeCompare(b.textContent.trim()));
+    const rowHeight = Math.max(76, ...ordered.map(item => item.offsetHeight + 4));
+    ordered.forEach((item, index) => {
+      const point = reset
+        ? { x: Number(item.dataset.defaultX), y: Number(item.dataset.defaultY) }
+        : desktopGrid(index, viewportBounds().height, rowHeight);
+      osState.shortcuts[item.dataset.shortcutId] = setShortcutPosition(item, point.x, point.y);
+    });
+    saveShortcutPositions();
+  };
+
+  const refreshDesktop = async () => {
+    windowFragmentCache.delete(desktopUrl);
+    osContextPromise = null;
+    const fragment = await ensureOsContext();
+    if (!fragment.querySelector(".desktop-shortcut")) throw new Error("Missing desktop shortcuts");
+    const focusedId = document.activeElement.dataset.shortcutId;
+    shortcuts.forEach(shortcut => shortcut.remove());
+    shortcuts = [];
+    mountDesktopShortcuts(fragment);
+    shortcuts.find(item => item.dataset.shortcutId === focusedId)?.focus();
+    return "Desktop refreshed.";
+  };
+
+  const refreshFolder = async context => {
+    const id = explorerId(context);
+    const item = osState.windows[id];
+    const path = normalizePath(item.url);
+    windowFragmentCache.delete(path);
+    const fragment = await fetchWindowFragment(path);
+    if (osState.windows[id] !== item || !context.windowEl.isConnected) return;
+    const source = Array.from(fragment.querySelectorAll("[data-window-id]"))
+      .find(root => root.dataset.windowId === (item.contentWindowId || id));
+    if (!hydrateExplorerWindowDom(item, source, context.windowEl)) throw new Error("Missing folder");
+    if (osState.activeWindowId === id) focusActiveContent({ restore: false });
+    return "Folder refreshed.";
+  };
+
+  const contextCommands = target => {
+    if (target.closest("input, textarea, [contenteditable=true], .document-content")) return null;
+    const item = target.closest(".desktop-shortcut, [data-file-item], .tree-link");
+    if (item) {
+      return itemMenu(item, {
+        openWindow: (path, id) => openApplication(path, id, true, true),
+        copyText
+      });
+    }
+    if (target === desktop) {
+      const commands = [];
+      if (!isCompactMode()) {
+        commands.push({ label: "Arrange Icons by Name", run: () => arrangeDesktop(false) },
+          { label: "Restore Icon Positions", run: () => arrangeDesktop(true) }, null);
+      }
+      commands.push({ label: "Refresh", run: refreshDesktop });
+      return { label: "Desktop", commands };
+    }
+    const list = target.closest("[data-explorer-list]");
+    if (!list || target.closest("button, a, input, [role=separator]")) return null;
+    const context = explorerContexts.find(candidate => candidate.list === list);
+    if (!context) return null;
+    const icons = list.dataset.view === "icons" && !list.hasAttribute("data-book-list");
+    const sorts = { name: "Name", type: list.hasAttribute("data-book-list") ? "Author" : "Type", date: "Date" };
+    const commands = Object.entries(sorts).map(([sort, label]) => ({
+      label: "Arrange Icons by " + label,
+      run: () => sortExplorerItems(context, sort, { save: true, lineUp: icons })
+    }));
+    if (icons) commands.push({ label: "Line Up Icons", run: () => lineUpExplorerIcons(context, { save: true }) });
+    commands.push(null, { label: "Refresh", run: () => refreshFolder(context) });
+    return { label: "Folder", commands };
+  };
+
+  bindContextMenu({ commandsFor: contextCommands, viewport: viewportBounds });
 
   const start = startMenu && bindStart(startMenu, {
     compact: isCompactMode,

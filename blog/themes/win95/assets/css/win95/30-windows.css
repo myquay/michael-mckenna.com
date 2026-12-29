@@ -517,3 +517,29 @@
   color: var(--surface-shadow);
   text-shadow: 1px 1px var(--surface-light);
 }
+
+.context-menu {
+  position: fixed;
+  max-height: calc(100dvh - var(--taskbar-height) - 4px);
+  overflow-y: auto;
+  z-index: 1200;
+}
+
+.context-menu .window-dropdown-item {
+  display: block;
+  padding: 4px 22px;
+  white-space: nowrap;
+}
+
+.context-menu .is-default { font-weight: bold; }
+
+.context-status:not(:empty) {
+  background: var(--color-tooltip);
+  border: 1px solid black;
+  bottom: calc(var(--taskbar-height) + 5px);
+  padding: 4px 8px;
+  pointer-events: none;
+  position: fixed;
+  right: 5px;
+  z-index: 1201;
+}
