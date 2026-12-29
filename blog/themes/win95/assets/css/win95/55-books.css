@@ -32,17 +32,65 @@
 .book-open-review { display: inline-block; }
 .book-preview .book-review-rating { border-bottom: 1px solid #ccc; padding-bottom: 16px; }
 .books-empty { padding: 20px; }
-.book-back { font: 14px var(--font-ui); margin: 0 0 24px; }
-.book-review-summary { display: grid; grid-template-columns: 160px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 24px; align-items: start; margin-bottom: 24px; }
+
+.book-review { container-type: inline-size; }
+.book-review > * { max-width: 820px; margin-inline: auto; }
+.book-back { font: 14px var(--font-ui); margin-block: 0 22px; }
+.book-review-summary {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto auto 1fr;
+  column-gap: 26px;
+  overflow-wrap: anywhere;
+  padding-bottom: 24px;
+  border-bottom: 2px groove #eee;
+}
 .book-review-book { display: contents; }
-.book-review-book > div { grid-column: 2; grid-row: 1; }
-.book-review-summary > .book-review-rating { grid-column: 2; grid-row: 2; margin: 0 0 12px; }
-.book-review-summary > .book-date-read { grid-column: 2; grid-row: 3; margin: 0; }
-.book-review-cover { grid-column: 1; grid-row: 1 / 4; width: 160px; height: 234px; object-fit: contain; object-position: top; }
-.book-title { font: 30px/1.2 var(--font-document); margin: 0 0 12px; overflow-wrap: anywhere; }
-.book-review-rating { margin: 20px 0; }
-.book-review-rating .book-stars { font-size: 20px; }
+.book-review-cover {
+  grid-column: 1;
+  grid-row: 1 / 6;
+  align-self: center;
+  padding: 2px;
+  box-shadow: var(--bevel-sunken), 2px 2px 3px #0002;
+}
+.book-review-cover a, .book-review-cover img { display: block; width: 100%; height: auto; }
+.book-details { grid-column: 2; grid-row: 2; }
+.book-title { font: bold 35px/1.12 var(--font-document); margin: 0; }
+.book-details .book-author { font-size: 20px; margin: 6px 0 16px; }
+.book-review-summary .book-review-rating { grid-column: 2; grid-row: 3; margin: 0; display: flex; align-items: center; flex-wrap: wrap; }
+.book-review-summary .book-stars { font-size: 22px; }
+.book-review-summary .book-rating-label { font-size: 13px; white-space: nowrap; }
+.book-date-read { grid-column: 2; grid-row: 4; margin: 10px 0 0; }
 .book-isbn, .book-date-read { font: 13px var(--font-ui); color: #555; }
+.book-review .document-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin-block: 16px 20px;
+}
+.book-review .document-author { margin: 0; }
+.book-review .document-author .u-photo { width: 20px; object-fit: cover; }
+.book-review .document-author::after { content: "·"; }
+.book-review .document-body { font-size: 17px; line-height: 1.6; }
+.book-navigation { display: flex; flex-wrap: wrap; gap: 12px; border-top: 2px groove #eee; padding-top: 16px; font: 14px var(--font-ui); }
+.book-navigation [rel="next"] { margin-left: auto; }
+
+@container (max-width: 540px) {
+  .book-review-summary { grid-template-columns: 100px minmax(0, 1fr); column-gap: 16px; padding-bottom: 18px; }
+  .book-title { font-size: 25px; }
+  .book-details .book-author { font-size: 17px; margin-bottom: 10px; }
+  .book-review-summary .book-stars { font-size: 18px; }
+}
+@container (max-width: 270px) {
+  .book-review-summary { display: block; }
+  .book-review-cover { width: 100px; margin-bottom: 14px; }
+}
+
+.book-review-rating { margin: 20px 0; }
+.book-preview .book-stars { font-size: 20px; }
 @container (max-width: 540px) {
   .book-preview { padding: 18px; }
 }
@@ -56,8 +104,4 @@
 @media (max-width: 700px) {
   .books-toolbar button, .book-open-review { min-height: 36px; padding: 10px 12px; }
   .books-toolbar [data-book-selection-status] { width: 100%; margin: 3px 0 0; }
-  .book-review-summary { grid-template-columns: 100px minmax(0, 1fr); gap: 16px; }
-  .book-review-cover { width: 100px; height: 146px; }
-  .book-title { font-size: 24px; }
-  .book-isbn { overflow-wrap: anywhere; }
 }
