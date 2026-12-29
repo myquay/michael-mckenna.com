@@ -1,3 +1,4 @@
+import { bindFind } from "./win95/find.mjs";
 import { bindIconNavigation, containDialogTab, moveMenuFocus, navigationTarget, setTabStop, tabStops } from "./win95/core/keyboard.mjs";
 import { bindBookViews, showBookPreview, syncBookViews } from "./win95/books.mjs";
 import { bindSelectableItem, selectExclusive } from "./win95/core/selection.mjs";
@@ -35,6 +36,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   const trayTime = document.getElementById("tray-time");
   const trayTimeButton = document.getElementById("tray-time-button");
   const dateTimeDialog = document.getElementById("date-time-properties");
+  const findDialog = document.getElementById("find-dialog");
   const runDialog = document.getElementById("run-dialog");
   const runForm = document.getElementById("run-dialog-form");
   const runCommand = document.getElementById("run-command");
@@ -2879,32 +2881,24 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     activeModalDrag = null;
   }
 
-  const registerShortcutApplication = async (shortcut) => {
-    const windowId = shortcut?.dataset.shortcutWindowId;
-    const url = shortcut?.dataset.shortcutUrl;
+  const openApplicationShortcut = (shortcut) => openApplication(
+    shortcut.dataset.shortcutUrl || desktopUrl,
+    shortcut.dataset.shortcutWindowId,
+    shortcut.dataset.shortcutRestore === "previous"
+  );
 
-    if (!windowId || !url || applications[windowId]) {
-      return;
-    }
-
-    if (normalizePath(url) === desktopUrl) {
-      await ensureOsContext();
-      return;
-    }
-
-    registerFragmentApplications(await fetchWindowFragment(url));
-  };
-
-  const openApplicationShortcut = async (shortcut) => {
-    const targetWindowId = shortcut?.dataset.shortcutWindowId;
-    const url = shortcut?.dataset.shortcutUrl || desktopUrl;
-
-    if (!targetWindowId) {
-      return;
-    }
-
+  // Find results carry canonical paths. Resolve the application from the
+  // same window fragment used by a desktop shortcut.
+  const openApplication = async (url, targetWindowId, restorePrevious = true) => {
     try {
-      await registerShortcutApplication(shortcut);
+      if (url === desktopUrl) {
+        await ensureOsContext();
+      } else if (!targetWindowId || !applications[targetWindowId]) {
+        const fragment = await fetchWindowFragment(url);
+        registerFragmentApplications(fragment);
+        targetWindowId ||= fragment.querySelector("[data-window-id]")?.dataset.windowId;
+      }
+      if (!targetWindowId) throw new Error("Missing application for " + url);
       const targetApp = applications[targetWindowId];
       const windowId = isExplorerWindowId(targetWindowId)
         ? allocateExplorerInstanceId([...Object.keys(osState.windows), ...Object.keys(applications)])
@@ -2920,7 +2914,6 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       }
 
       const current = osState.windows[windowId];
-      const restorePrevious = shortcut.dataset.shortcutRestore === "previous";
       const requestedState = current?.state === "minimized"
         ? restorePrevious && current.previousState === "maximized" ? "maximized" : "normal"
         : current?.state || "normal";
@@ -2929,6 +2922,28 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     } catch {
       window.location.assign(url);
     }
+  };
+
+  const closeFind = () => dismissDialog(findDialog);
+  const prepareFind = bindFind(findDialog, {
+    close: closeFind,
+    isCompact: isCompactMode,
+    open: (url) => {
+      closeFind();
+      openApplication(url);
+    }
+  });
+
+  const openFind = (opener) => {
+    closeStartMenu();
+    closeViewMenu();
+    if (!findDialog.classList.contains("is-open")) {
+      dialogOpeners.set(findDialog, opener === document.body ? null : opener);
+      findDialog.classList.add("is-open");
+      applyModalState();
+      focusModal(findDialog);
+    }
+    prepareFind();
   };
 
   const openShortcut = async (id) => {
@@ -3301,6 +3316,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       openApplicationShortcut(link);
     });
   });
+  startMenu?.querySelectorAll('[data-start-action="find"]').forEach((button) => {
+    button.addEventListener("click", () => openFind(startButton));
+  });
   startRunButtons.forEach((button) => button.addEventListener("click", openRunDialog));
   runDialog?.querySelectorAll("[data-run-close]").forEach((button) =>
     button.addEventListener("click", closeRunDialog));
@@ -3350,9 +3368,13 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const parent = event.target.closest("[data-menu-parent]");
     const submenu = event.target.closest(".submenu");
-    if (submenu && event.key === "ArrowLeft") {
+    const find = event.target.closest(".start-find");
+    if (find && !submenu && event.key === "ArrowRight") {
       event.preventDefault();
-      parent.focus();
+      find.querySelector(".submenu-item").focus();
+    } else if (submenu && event.key === "ArrowLeft") {
+      event.preventDefault();
+      (parent || find?.querySelector(".start-item"))?.focus();
     } else if (parent && !submenu && ["ArrowRight", "Enter", " "].includes(event.key)) {
       event.preventDefault();
       parent.querySelector(".submenu-item")?.focus();
@@ -3406,6 +3428,16 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     if (event.defaultPrevented || event.isComposing || event.target.closest("dialog[open]")) return;
     const dialog = event.target.closest('[role="dialog"]');
     const menu = explorerContexts.find((context) => context.viewMenu?.classList.contains("is-open"));
+    if (event.key === "F3" && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+      if (dialog && dialog !== findDialog) return;
+      event.preventDefault();
+      if (!event.repeat) {
+        const trigger = startMenu?.contains(event.target) ? startButton
+          : menu?.viewMenuButton || document.activeElement;
+        openFind(trigger);
+      }
+      return;
+    }
     if (event.key === "Escape") {
       if (startMenu?.classList.contains("is-open")) {
         closeStartMenu();
@@ -3414,6 +3446,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         closeViewMenu(menu);
         menu.viewMenuButton.focus();
       } else if (!dialog) return;
+      else if (dialog === findDialog) closeFind();
       else if (dialog === runDialog) closeRunDialog();
       else if (dialog === rssSetupWindow) closeRssSetup();
       else if (dialog === deviceErrorDialog) closeDeviceErrorDialog();

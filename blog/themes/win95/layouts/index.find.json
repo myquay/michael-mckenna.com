@@ -1,0 +1,16 @@
+{{- $entries := slice -}}
+{{- range site.Sections -}}
+  {{- $entries = $entries | append (dict "title" .Title "url" .RelPermalink "folder" "Desktop" "type" "Folder" "date" "" "icon" "/images/win95-icons/w95_4.ico" "text" "") -}}
+{{- end -}}
+{{- range site.RegularPages.ByDate.Reverse -}}
+  {{- $file := partial "file-metadata.html" (dict "page" . "defaultType" (cond (eq .Section "") "Document" (title .Section))) -}}
+  {{- $folder := cond (eq .Section "") "Pages" .CurrentSection.Title -}}
+  {{- if eq .Params.activity_type "photo" }}{{ $folder = "Photos" }}{{ end -}}
+  {{- $date := "" -}}
+  {{- if not .Date.IsZero }}{{ $date = .Date.Format "2006-01-02" }}{{ end -}}
+  {{- $book := .Params.book | default dict -}}
+  {{- $name := cond (eq .Title $file.name) "" $file.name -}}
+  {{- $text := delimit (slice $name $book.author $book.isbn .Params.alt .Params.photo_location (delimit (.Params.tags | default slice) " ") .Description (.Params.summary | default "" | plainify) .Plain) " " -}}
+  {{- $entries = $entries | append (dict "title" .Title "folder" $folder "type" $file.type "url" .RelPermalink "icon" $file.icon "date" $date "text" ($text | htmlUnescape | replaceRE "\\s+" " ")) -}}
+{{- end -}}
+{{- $entries | jsonify -}}

@@ -33,10 +33,12 @@ HUGO_CACHEDIR=/private/tmp/hugo_cache hugo --source blog --destination /private/
 
 ## Window architecture
 
-Every route has two related Hugo outputs:
+Each route has two related Hugo outputs.
 
 - The normal `HTML` output renders a complete page, including the desktop shell and taskbar.
 - The custom `WINDOW` output renders a `window.html` fragment that the desktop can fetch and mount without a full page reload.
+
+The home page also generates `/find.json` through `layouts/index.find.json`. Start → Find or F3 opens the Find dialog and loads that index once per page session. Search terms and filters stay in the browser. A blank query lists all matching files and folders. The generated-site check verifies coverage against the public window routes.
 
 The contract between Hugo and the Win95 JavaScript bundle is carried by `data-window-*` attributes rendered by the theme. Content-specific names, icons, application identifiers, and window kinds should be defined through content front matter and `file-metadata.html` wherever possible. Desktop shortcuts point to that rendered metadata instead of duplicating an application catalogue in JavaScript.
 
