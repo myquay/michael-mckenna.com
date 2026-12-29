@@ -103,7 +103,8 @@
   }
 
   .taskbar-divider,
-  .taskbar-spacer {
+  .arrange-button,
+  #arrange-menu {
     display: none;
   }
 

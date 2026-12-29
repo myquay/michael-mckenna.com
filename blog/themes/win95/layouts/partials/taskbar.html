@@ -69,7 +69,14 @@
   </button>
   <span class="taskbar-divider" aria-hidden="true"></span>
   <div class="taskbar-apps" id="taskbar-apps" aria-label="Open windows"></div>
-  <span class="taskbar-spacer"></span>
+  <button class="arrange-button" id="arrange-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="arrange-menu" title="Arrange open windows">Arrange</button>
+  <div id="arrange-menu" role="menu" aria-label="Arrange windows" tabindex="-1" hidden>
+    <button type="button" role="menuitem" data-arrange="cascade">Cascade Windows</button>
+    <button type="button" role="menuitem" data-arrange="horizontal">Tile Horizontally</button>
+    <button type="button" role="menuitem" data-arrange="vertical">Tile Vertically</button>
+    <div class="start-separator"></div>
+    <button type="button" role="menuitem" data-arrange="undo">Undo Arrange</button>
+  </div>
   <div class="tray" aria-label="System tray">
     <img src="/images/win95-icons/w95_11.ico" alt="Muted volume">
     <button class="tray-time" id="tray-time-button" type="button" aria-haspopup="dialog" aria-controls="date-time-properties" aria-expanded="false">

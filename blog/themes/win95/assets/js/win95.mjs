@@ -2,7 +2,7 @@ import { bindFind } from "./win95/find.mjs";
 import { bindIconNavigation, containDialogTab, moveMenuFocus, navigationTarget, setTabStop, tabStops } from "./win95/core/keyboard.mjs";
 import { bindBookViews, showBookPreview, syncBookViews } from "./win95/books.mjs";
 import { bindSelectableItem, selectExclusive } from "./win95/core/selection.mjs";
-import { clamp, constrainWindowBounds, resizeExplorerColumns } from "./win95/core/geometry.mjs";
+import { arrangeWindows, placeWindow, clamp, constrainWindowBounds, resizeExplorerColumns } from "./win95/core/geometry.mjs";
 import {
   allocateExplorerInstanceId,
   createExplorerSession,
@@ -424,6 +424,18 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     });
   };
 
+  const openingBounds = (appId) => {
+    const existing = osState.windows[appId];
+    if (existing) return existing.restoreBounds || clampWindowBounds(appId, existing);
+    if (isModalApplication(applications[appId])) return defaultWindowBounds(appId);
+
+    const saved = osState.closedBounds?.[appId];
+    const bounds = saved ? clampWindowBounds(appId, saved) : defaultWindowBounds(appId);
+    return isCompactMode() ? bounds : placeWindow(bounds, visibleNonModalWindows(), viewportBounds());
+  };
+
+  let previousLayout = null;
+
   const ensureWindowState = (appId, state = "maximized") => {
     const app = applications[appId];
 
@@ -432,13 +444,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
 
     const existing = osState.windows[appId] || {};
-    const defaults = defaultWindowBounds(appId);
-    const bounds = clampWindowBounds(appId, {
-      x: existing.x ?? defaults.x,
-      y: existing.y ?? defaults.y,
-      width: existing.width ?? defaults.width,
-      height: existing.height ?? defaults.height
-    });
+    const restoreBounds = openingBounds(appId);
+    const bounds = clampWindowBounds(appId, restoreBounds);
     const nextState = isModalApplication(app) ? "normal" : state || existing.state || "normal";
 
     osState.windows[appId] = {
@@ -448,7 +455,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       ...bounds,
       state: nextState,
       previousState: existing.previousState || "normal",
-      restoreBounds: existing.restoreBounds || bounds,
+      restoreBounds,
       z: existing.z || Date.now()
     };
 
@@ -520,11 +527,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
   const presentRouteWindow = (app) => {
     const existing = osState.windows[app.id] || null;
-    const restoreSource = existing && existing.state !== "minimized" ? existing : null;
-    const restoreBounds = restoreSource
-      ? clampWindowBounds(app.id, restoreSource)
-      : defaultWindowBounds(app.id);
-    const bounds = clampWindowBounds(app.id, restoreSource || restoreBounds);
+    const restoreBounds = openingBounds(app.id);
+    const bounds = clampWindowBounds(app.id, restoreBounds);
 
     osState.windows[app.id] = {
       ...existing,
@@ -643,6 +647,14 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       directModalRouteId = null;
     }
 
+    const item = osState.windows[appId];
+    if (item && !removedModal && !item.capabilities?.fixedSize) {
+      // Keep only geometry for the last 50 closed windows, never their content.
+      const recent = Object.entries(osState.closedBounds || {}).filter(([id]) => id !== appId);
+      recent.push([appId, item.restoreBounds || clampWindowBounds(appId, item)]);
+      osState.closedBounds = Object.fromEntries(recent.slice(-50));
+    }
+    previousLayout?.delete(appId);
     delete osState.windows[appId];
     delete osState.explorers[appId];
 
@@ -703,12 +715,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       Object.assign(item, clampWindowBounds(appId, restoreBounds));
       item.state = "normal";
     } else {
-      item.restoreBounds = clampWindowBounds(appId, {
-        x: item.x,
-        y: item.y,
-        width: item.width,
-        height: item.height
-      });
+      item.restoreBounds ??= clampWindowBounds(appId, item);
       item.state = "maximized";
     }
 
@@ -1111,13 +1118,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
 
     applications[appId] = { ...applications[appId], ...app, id: appId };
-    const defaults = defaultWindowBounds(appId);
-    const bounds = clampWindowBounds(appId, {
-      x: existing?.x ?? defaults.x,
-      y: existing?.y ?? defaults.y,
-      width: existing?.width ?? defaults.width,
-      height: existing?.height ?? defaults.height
-    });
+    const restoreBounds = openingBounds(appId);
+    const bounds = clampWindowBounds(appId, restoreBounds);
     const state = isModalApplication(app)
       ? "normal"
       : requestedState || (existing?.state === "minimized"
@@ -1131,7 +1133,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       capabilities: { ...defaultCapabilities, ...(app.capabilities || {}) },
       state,
       previousState: "normal",
-      restoreBounds: existing?.restoreBounds || bounds,
+      restoreBounds,
       z: existing?.z || Date.now()
     };
   };
@@ -1281,9 +1283,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     };
     applications[instanceId] = { ...applications[instanceId], ...instanceApp };
     const existing = osState.windows[instanceId];
-    const restoreBounds = existing?.state === "normal"
-      ? clampWindowBounds(instanceId, existing)
-      : existing?.restoreBounds || defaultWindowBounds(instanceId);
+    const restoreBounds = openingBounds(instanceId);
 
     osState.windows[instanceId] = {
       ...existing,
@@ -3172,8 +3172,92 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
   };
 
+  const arrangeButton = document.getElementById("arrange-button");
+  const arrangeMenu = document.getElementById("arrange-menu");
+  const closeArrangeMenu = () => {
+    if (!arrangeMenu) return;
+    arrangeMenu.hidden = true;
+    arrangeButton.setAttribute("aria-expanded", "false");
+  };
+
+  const movableWindows = () => visibleNonModalWindows().reverse()
+    .filter(item => item.capabilities?.move !== false && !item.capabilities?.fixedSize);
+
+  const arrange = (mode) => {
+    const items = movableWindows();
+    if (mode === "undo") {
+      for (const item of items) {
+        const saved = previousLayout?.get(item.id);
+        if (saved) Object.assign(item, saved, clampWindowBounds(item.id, saved.restoreBounds));
+      }
+      previousLayout = null;
+    } else {
+      const layout = arrangeWindows(items, viewportBounds(), mode);
+      if (!layout) return;
+      previousLayout = new Map(items.map(item => [item.id, {
+        state: item.state,
+        restoreBounds: item.restoreBounds || clampWindowBounds(item.id, item)
+      }]));
+      items.forEach((item, index) => {
+        Object.assign(item, layout[index], { state: "normal", restoreBounds: layout[index] });
+      });
+    }
+    saveOsState();
+    applyWindowState();
+    syncUrlToWindowStack();
+    focusActiveContent();
+  };
+
   const bindTaskbar = () => {
     renderTaskbar();
+    if (!arrangeMenu || !arrangeButton) return;
+    const commands = Array.from(arrangeMenu.querySelectorAll("[data-arrange]"));
+    const open = (x) => {
+      closeStartMenu();
+      closeViewMenu();
+      const items = movableWindows();
+      for (const command of commands) {
+        const mode = command.dataset.arrange;
+        command.disabled = mode === "undo"
+          ? !items.some(item => previousLayout?.has(item.id))
+          : items.length < 2 || !arrangeWindows(items, viewportBounds(), mode);
+      }
+      arrangeMenu.hidden = false;
+      arrangeButton.setAttribute("aria-expanded", "true");
+      arrangeMenu.style.left = clamp(x, 2, window.innerWidth - arrangeMenu.offsetWidth - 2) + "px";
+      (commands.find(command => !command.disabled) || arrangeMenu).focus();
+    };
+    arrangeButton.addEventListener("click", () => {
+      if (arrangeMenu.hidden) open(arrangeButton.getBoundingClientRect().left);
+      else closeArrangeMenu();
+    });
+    arrangeButton.closest(".taskbar").addEventListener("contextmenu", event => {
+      if (isCompactMode() || event.target.closest(".tray, .start-button")) return;
+      event.preventDefault();
+      open(event.clientX || arrangeButton.getBoundingClientRect().left);
+    });
+    arrangeMenu.addEventListener("click", event => {
+      const command = event.target.closest("[data-arrange]");
+      if (!command || command.disabled) return;
+      closeArrangeMenu();
+      arrange(command.dataset.arrange);
+    });
+    arrangeMenu.addEventListener("keydown", event => {
+      if (event.key === "Escape" || event.key === "F3") {
+        if (event.key === "Escape") event.preventDefault();
+        closeArrangeMenu();
+        arrangeButton.focus();
+      } else {
+        moveMenuFocus(event, commands.filter(command => !command.disabled));
+      }
+    });
+    const dismiss = event => {
+      if (!arrangeMenu.hidden && !arrangeMenu.contains(event.target) && !arrangeButton.contains(event.target)) {
+        closeArrangeMenu();
+      }
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
   };
 
   const bindModalWindows = () => {
@@ -3504,6 +3588,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   });
 
   window.addEventListener("resize", () => {
+    closeArrangeMenu();
     if (isCompactMode()) {
       finishActiveDrag();
       finishActiveFileDrag();
@@ -3526,7 +3611,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     Object.keys(osState.windows).forEach((appId) => {
       osState.windows[appId] = {
         ...osState.windows[appId],
-        ...clampWindowBounds(appId, osState.windows[appId])
+        ...clampWindowBounds(appId, osState.windows[appId].restoreBounds || osState.windows[appId])
       };
     });
     modalWindows.forEach((modal) => {
