@@ -9,41 +9,41 @@
   <span class="shortcut-label">My Computer</span>
 </button>
 
-<button class="desktop-shortcut" type="button" data-shortcut-id="posts" data-shortcut-window-id="{{ partial "explorer-window-id.html" $posts }}" data-shortcut-url="{{ $posts.RelPermalink }}" data-shortcut-restore="previous" data-default-x="18" data-default-y="90" style="--x:18px;--y:90px" aria-label="Posts">
+<a class="desktop-shortcut" draggable="false" href="{{ $posts.RelPermalink }}" data-shortcut-id="posts" data-shortcut-window-id="{{ partial "explorer-window-id.html" $posts }}" data-shortcut-url="{{ $posts.RelPermalink }}" data-shortcut-restore="previous" data-default-x="18" data-default-y="90" style="--x:18px;--y:90px" aria-label="Posts">
   <img class="shortcut-icon" src="/images/win95-icons/w95_4.ico" alt="">
   <span class="shortcut-label">Posts</span>
-</button>
+</a>
 
-<button class="desktop-shortcut" type="button" data-shortcut-id="photos" data-shortcut-window-id="{{ partial "explorer-window-id.html" $photos }}" data-shortcut-url="{{ $photos.RelPermalink }}" data-shortcut-restore="previous" data-default-x="18" data-default-y="166" style="--x:18px;--y:166px" aria-label="Photos">
+<a class="desktop-shortcut" draggable="false" href="{{ $photos.RelPermalink }}" data-shortcut-id="photos" data-shortcut-window-id="{{ partial "explorer-window-id.html" $photos }}" data-shortcut-url="{{ $photos.RelPermalink }}" data-shortcut-restore="previous" data-default-x="18" data-default-y="166" style="--x:18px;--y:166px" aria-label="Photos">
   <img class="shortcut-icon" src="/images/win95-icons/w95_4.ico" alt="">
   <span class="shortcut-label">Photos</span>
-</button>
+</a>
 
 <button class="desktop-shortcut" type="button" data-shortcut-id="rss-feed" data-default-x="18" data-default-y="242" style="--x:18px;--y:242px" aria-label="RSS Feed">
   <img class="shortcut-icon" src="/images/rss-icons-95/rss-modern-orange.png" alt="">
   <span class="shortcut-label">RSS Feed</span>
 </button>
 
-<button class="desktop-shortcut" type="button" data-shortcut-id="about-me" data-default-x="18" data-default-y="318" style="--x:18px;--y:318px" aria-label="Open {{ $aboutFile.name }}">
+<a class="desktop-shortcut" draggable="false" href="{{ $about.RelPermalink }}" data-shortcut-id="about-me" data-default-x="18" data-default-y="318" style="--x:18px;--y:318px" aria-label="Open {{ $aboutFile.name }}">
   <img class="shortcut-icon" src="{{ $aboutFile.icon }}" alt="">
   <span class="shortcut-label">{{ $aboutFile.name }}</span>
-</button>
+</a>
 
-<button class="desktop-shortcut" type="button" data-shortcut-id="ai-policy" data-shortcut-window-id="{{ $aiPolicyFile.application }}" data-shortcut-url="{{ $aiPolicy.RelPermalink }}" data-shortcut-restore="previous" data-default-x="18" data-default-y="394" style="--x:18px;--y:394px" aria-label="Open {{ $aiPolicyFile.name }}">
+<a class="desktop-shortcut" draggable="false" href="{{ $aiPolicy.RelPermalink }}" data-shortcut-id="ai-policy" data-shortcut-window-id="{{ $aiPolicyFile.application }}" data-shortcut-url="{{ $aiPolicy.RelPermalink }}" data-shortcut-restore="previous" data-default-x="18" data-default-y="394" style="--x:18px;--y:394px" aria-label="Open {{ $aiPolicyFile.name }}">
   <img class="shortcut-icon" src="{{ $aiPolicyFile.icon }}" alt="">
   <span class="shortcut-label">{{ $aiPolicyFile.name }}</span>
-</button>
+</a>
 
 {{ $browser := site.GetPage "/first-webpage" }}
 {{ $browserFile := partial "file-metadata.html" (dict "page" $browser) }}
-<button class="desktop-shortcut" type="button" data-shortcut-id="internet-explorer" data-shortcut-window-id="{{ $browserFile.application }}" data-shortcut-url="{{ $browser.RelPermalink }}" data-shortcut-restore="previous" data-default-x="118" data-default-y="14" style="--x:118px;--y:14px" aria-label="The Internet">
+<a class="desktop-shortcut" draggable="false" href="{{ $browser.RelPermalink }}" data-shortcut-id="internet-explorer" data-shortcut-window-id="{{ $browserFile.application }}" data-shortcut-url="{{ $browser.RelPermalink }}" data-shortcut-restore="previous" data-default-x="118" data-default-y="14" style="--x:118px;--y:14px" aria-label="The Internet">
   <img class="shortcut-icon" src="{{ $browserFile.icon }}" alt="">
   <span class="shortcut-label">The Internet</span>
-</button>
+</a>
 
 {{ with site.GetPage "/books" }}
-<button class="desktop-shortcut" type="button" data-shortcut-id="books" data-shortcut-window-id="{{ partial "explorer-window-id.html" . }}" data-shortcut-url="{{ .RelPermalink }}" data-shortcut-restore="previous" data-default-x="118" data-default-y="90" style="--x:118px;--y:90px" aria-label="Books">
+<a class="desktop-shortcut" draggable="false" href="{{ .RelPermalink }}" data-shortcut-id="books" data-shortcut-window-id="{{ partial "explorer-window-id.html" . }}" data-shortcut-url="{{ .RelPermalink }}" data-shortcut-restore="previous" data-default-x="118" data-default-y="90" style="--x:118px;--y:90px" aria-label="Books">
   <img class="shortcut-icon" src="/images/win95-icons/w95_4.ico" alt="">
   <span class="shortcut-label">Books</span>
-</button>
+</a>
 {{ end }}

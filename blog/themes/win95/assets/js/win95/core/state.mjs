@@ -78,25 +78,14 @@ export const isVisibleNonModalWindow = (item, modalWindowKind = "modal") => Bool
   && item.windowKind !== modalWindowKind
 );
 
-export const resolveMaximizedRouteOwner = (
-  windows,
-  preferredId,
-  activeId,
-  modalWindowKind = "modal"
-) => {
-  const lookup = windows && typeof windows === "object" ? windows : {};
-  const isEligible = (item) => isVisibleNonModalWindow(item, modalWindowKind)
-    && item.state === "maximized";
-
-  if (isEligible(lookup[preferredId])) {
-    return lookup[preferredId];
-  }
-
-  if (isEligible(lookup[activeId])) {
-    return lookup[activeId];
-  }
-
-  return Object.values(lookup)
-    .filter(isEligible)
-    .sort((a, b) => (b.z || 0) - (a.z || 0))[0] || null;
+// Only transient dialogs inherit ownership. A blank desktop has no owner.
+export const resolveActiveRouteOwner = (windows, activeId, overlayOwnerId, modalWindowKind = "modal") => {
+  const active = windows[activeId];
+  const owner = active?.windowKind === modalWindowKind ? windows[overlayOwnerId] : active;
+  return isVisibleNonModalWindow(owner, modalWindowKind) ? owner : null;
 };
+
+export const routePresentation = (app, historyState) =>
+  app.windowKind === "modal" || (historyState?.michael95WindowRoute
+    && historyState.windowId === app.id && historyState.presentation === "normal")
+    ? "normal" : "maximized";

@@ -90,3 +90,11 @@ test("assistive activation opens without requiring a pointer double-click", () =
   item.send("click", { detail: 0 });
   assert.deepEqual(opened, [item]);
 });
+
+test("modified shortcut links retain native browser navigation", () => {
+  const { items: [item], opened } = surface(true);
+  item.href = "/blog/";
+  assert.equal(item.send("click", { metaKey: true }).defaultPrevented, false);
+  assert.equal(item.send("keydown", { key: "Enter", ctrlKey: true }).defaultPrevented, false);
+  assert.deepEqual(opened, []);
+});

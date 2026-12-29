@@ -24,3 +24,16 @@ export const constrainWindowBounds = ({
 
   return { x, y, width, height };
 };
+
+// The Name track fills the remaining space, including the 31px icon.
+export function resizeExplorerColumns(column, { nameWidth, typeWidth, dateWidth }, delta) {
+  if (column === "type") {
+    const shift = clamp(delta, 72 - typeWidth, dateWidth - 92);
+    return { typeWidth: Math.round(typeWidth + shift), dateWidth: Math.round(dateWidth - shift) };
+  }
+
+  const shift = clamp(delta, 180 - nameWidth, typeWidth ? typeWidth - 72 : dateWidth - 92);
+  return typeWidth
+    ? { typeWidth: Math.round(typeWidth - shift) }
+    : { dateWidth: Math.round(dateWidth - shift) };
+}
