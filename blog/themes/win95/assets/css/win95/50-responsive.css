@@ -393,9 +393,15 @@
   }
 
   .file-list[data-view="list"] {
+    grid-auto-flow: row;
+    grid-template-rows: none;
     gap: 2px;
     grid-template-columns: minmax(0, 1fr);
     padding: 5px;
+  }
+
+  .file-list[data-view="small"] .file-item {
+    min-height: 44px;
   }
 
   .file-list[data-view="list"] .file-item {
@@ -417,7 +423,7 @@
     grid-row: 1;
   }
 
-  .file-list:not(.book-list):is([data-view="list"], [data-view="details"]) .file-name {
+  .file-list:not(.book-list):is([data-view="small"], [data-view="list"], [data-view="details"]) .file-name {
     white-space: normal;
     overflow-wrap: anywhere;
     line-height: 1.3;

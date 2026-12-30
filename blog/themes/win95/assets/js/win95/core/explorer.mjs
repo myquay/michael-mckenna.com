@@ -1,3 +1,14 @@
+const explorerViews = new Set(["icons", "small", "list", "details"]);
+
+// An open window keeps its own view. A newly visited folder uses the last
+// explicit choice for that folder, then its template default.
+export function folderView(session, folder, preferences, fallback) {
+  if (session.viewFolder === folder && explorerViews.has(session.view)) return session.view;
+  if (explorerViews.has(preferences?.[folder])) return preferences[folder];
+  if (!session.viewFolder && explorerViews.has(session.view)) return session.view;
+  return fallback;
+}
+
 export const createExplorerTreeState = (state, version) => {
   const current = state && typeof state === "object" ? state : {};
 
