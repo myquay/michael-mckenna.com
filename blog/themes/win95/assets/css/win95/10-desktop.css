@@ -12,7 +12,7 @@
   align-items: center;
   background: transparent;
   border: 0;
-  color: #fff;
+  color: var(--shortcut-text, #fff);
   cursor: default;
   display: grid;
   gap: var(--ui-space);
@@ -348,7 +348,7 @@
   width: min(334px, 43vw);
 }
 
-#start-programs, #start-categories {
+#start-programs, #start-categories, #start-settings {
   width: 202px;
 }
 
@@ -419,6 +419,13 @@
   white-space: nowrap;
 }
 
+#start-settings button {
+  background: transparent;
+  border: 0;
+  text-align: left;
+  width: 100%;
+}
+#start-settings button:is(:hover, :focus-visible),
 .submenu-item:hover,
 .submenu-item:focus-visible {
   background: var(--highlight);

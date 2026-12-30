@@ -7,7 +7,7 @@
   font-display: swap;
 }
 
-:root {
+:root, .display-preview {
   --color-desktop: #008080;
   --color-desktop-dark: #005555;
   --color-button-face: #c0c0c0;
@@ -48,7 +48,7 @@
   --ui-frame: 3px;
   --ui-control-width: 16px;
   --ui-control-button-height: 14px;
-  --stipple: conic-gradient(#fff 25%, #c0c0c0 0 50%, #fff 0 75%, #c0c0c0 0);
+  --stipple: conic-gradient(#fff 25%, var(--surface) 0 50%, #fff 0 75%, var(--surface) 0);
   --glyph-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 1h2v1H1zm6 0h2v1H7zM2 2h2v1H2zm4 0h2v1H6zM3 3h4v1H3zm1 1h2v1H4zM3 5h4v1H3zM2 6h2v1H2zm4 0h2v1H6zM1 7h2v1H1zm6 0h2v1H7z'/%3E%3C/svg%3E");
   --glyph-minimize: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 7h7v2H1z'/%3E%3C/svg%3E");
   --glyph-maximize: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M0 0h10v9H0zm1 2v6h8V2z' fill-rule='evenodd'/%3E%3C/svg%3E");

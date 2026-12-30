@@ -26,6 +26,7 @@
   {{ partial "date-time-properties.html" . }}
   {{ partial "floppy-not-ready-dialog.html" . }}
   {{ partial "run-dialog.html" . }}
+  {{ partial "display-properties.html" . }}
   {{ partialCached "find-dialog.html" site.Home }}
   {{ $jsOptions := dict "targetPath" "js/win95.js" "format" "iife" "target" "es2019" "minify" true }}
   {{ $js := resources.Get "js/win95.mjs" | js.Build $jsOptions | fingerprint }}

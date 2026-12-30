@@ -1,3 +1,4 @@
+import { bindDisplay } from "./win95/display.mjs";
 import { bindContextMenu, desktopGrid, itemMenu } from "./win95/context-menu.mjs";
 import { bindStart } from "./win95/start.mjs";
 import { bindFind } from "./win95/find.mjs";
@@ -2560,6 +2561,23 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
   };
 
+  const displayDialog = document.getElementById("display-properties");
+  const prepareDisplay = bindDisplay(displayDialog, () => dismissDialog(displayDialog));
+  const openDisplay = () => {
+    const opener = startMenu?.contains(document.activeElement) ? startButton : document.activeElement;
+    closeStartMenu();
+    closeViewMenu();
+    const opening = !displayDialog.classList.contains("is-open");
+    if (opening) {
+      dialogOpeners.set(displayDialog, opener === document.body ? startButton : opener);
+      displayDialog.classList.add("is-open");
+      applyModalState();
+    }
+    focusModal(displayDialog);
+    if (opening) prepareDisplay();
+    else displayDialog.querySelector("select").focus();
+  };
+
   const openRunDialog = () => {
     if (!runDialog) {
       return;
@@ -2578,6 +2596,11 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
   const executeRunCommand = async () => {
     const command = (runCommand?.value || "").trim().toLowerCase().replace(/\.exe$/, "");
+    if (command === "desk.cpl" || command === "control desk.cpl") {
+      closeRunDialog();
+      openDisplay();
+      return;
+    }
     if (command !== "micropub") {
       if (runError) {
         runError.textContent = `Cannot find the file '${runCommand?.value || ""}' (or one of its components).`;
@@ -3455,7 +3478,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         commands.push({ label: "Arrange Icons by Name", run: () => arrangeDesktop(false) },
           { label: "Restore Icon Positions", run: () => arrangeDesktop(true) }, null);
       }
-      commands.push({ label: "Refresh", run: refreshDesktop });
+      commands.push({ label: "Refresh", run: refreshDesktop }, null, { label: "Properties", run: openDisplay });
       return { label: "Desktop", commands };
     }
     const list = target.closest("[data-explorer-list]");
@@ -3512,6 +3535,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   startMenu?.querySelectorAll('[data-start-action="find"]').forEach((button) => {
     button.addEventListener("click", () => openFind(startButton));
   });
+  startMenu?.querySelector('[data-start-action="display"]')?.addEventListener("click", openDisplay);
   startRunButtons.forEach((button) => button.addEventListener("click", openRunDialog));
   runDialog?.querySelectorAll("[data-run-close]").forEach((button) =>
     button.addEventListener("click", closeRunDialog));
@@ -3607,6 +3631,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         menu.viewMenuButton.focus();
       } else if (!dialog) return;
       else if (dialog === findDialog) closeFind();
+      else if (dialog === displayDialog) dismissDialog(displayDialog);
       else if (dialog === runDialog) closeRunDialog();
       else if (dialog === rssSetupWindow) closeRssSetup();
       else if (dialog === deviceErrorDialog) closeDeviceErrorDialog();

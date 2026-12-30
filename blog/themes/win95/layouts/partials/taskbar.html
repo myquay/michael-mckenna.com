@@ -34,6 +34,19 @@
       </div>
     {{ end }}
 
+    <div data-menu-parent>
+      <button class="start-item" type="button" aria-expanded="false" aria-controls="start-settings">
+        <img src="/images/win95-icons/w95_22.ico" alt="">
+        <span class="start-item-label">Settings</span>
+        <span class="start-arrow" aria-hidden="true"></span>
+      </button>
+      <div class="submenu" id="start-settings">
+        <button type="button" class="submenu-item" data-start-action="display" aria-haspopup="dialog">
+          <img src="/images/win95-icons/w95_16.ico" alt="">Display...
+        </button>
+      </div>
+    </div>
+
     <div class="start-find">
       <button class="start-item" type="button" data-start-action="find" aria-keyshortcuts="F3" aria-haspopup="dialog">
         <img src="/images/win95-icons/w95_23.ico" alt="">
