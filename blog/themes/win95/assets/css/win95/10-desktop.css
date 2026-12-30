@@ -304,10 +304,6 @@
   line-height: 1;
 }
 
-.start-item-label::first-letter {
-  text-decoration: underline;
-}
-
 .start-arrow {
   border-bottom: 4px solid transparent;
   border-left: 6px solid currentColor;
@@ -353,9 +349,8 @@
 }
 
 .start-star {
-  color: #ffcb00;
-  font: 30px/1 Arial, sans-serif;
-  text-shadow: -1px -1px #fff, 1px 1px #703800, 2px 2px #000;
+  width: var(--ui-icon-large);
+  height: var(--ui-icon-large);
 }
 
 .article-menu .submenu-item {

@@ -130,7 +130,10 @@ export function bindStart(menu, { compact, close, open, restart }) {
     updateButtons();
   });
 
+  let hoverTimer;
+  const cancelHover = () => clearTimeout(hoverTimer);
   const collapse = root => {
+    cancelHover();
     root.querySelectorAll("[data-menu-parent].is-active").forEach(group => {
       group.classList.remove("is-active");
       group.firstElementChild.setAttribute("aria-expanded", "false");
@@ -156,11 +159,21 @@ export function bindStart(menu, { compact, close, open, restart }) {
   menu.addEventListener("pointerover", event => {
     if (compact() || event.pointerType === "touch") return;
     const button = event.target.closest(".start-item, .submenu-item");
+    if (button?.contains(event.relatedTarget)) return;
+    cancelHover();
     if (!button) return;
-    if (button.parentElement.hasAttribute("data-menu-parent")) expand(button.parentElement);
-    else if (button.matches(".start-item")) collapse(menu);
+    const group = button.parentElement;
+    const change = () => {
+      if (group.hasAttribute("data-menu-parent")) expand(group);
+      else if (button.matches(".start-item")) collapse(menu);
+    };
+    const siblings = button.closest(".submenu") || menu;
+    if (siblings.querySelector("[data-menu-parent].is-active")) hoverTimer = setTimeout(change, 200);
+    else change();
   });
+  menu.addEventListener("pointerleave", cancelHover);
   menu.addEventListener("click", event => {
+    cancelHover();
     const link = event.target.closest("a:not([data-launch-application])");
     if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
@@ -176,7 +189,34 @@ export function bindStart(menu, { compact, close, open, restart }) {
   });
   const choices = root => [...root.querySelectorAll(".start-item, .submenu-item")]
     .filter(item => !item.disabled && (item.closest(".submenu") || menu) === root);
+  const keys = { programs: "p", recent: "e", favourites: "v", categories: "c", settings: "s",
+    find: "f", about: "a", run: "r", shutdown: "u", display: "d" };
+  for (const item of menu.querySelectorAll(".start-item, [data-start-action=display]")) {
+    const key = keys[item.dataset.startAction || item.getAttribute("aria-controls")?.slice(6)];
+    const text = (item.querySelector(".start-item-label") || item).lastChild;
+    const index = text.textContent.toLowerCase().indexOf(key);
+    if (!key || index < 0) continue;
+    const mark = document.createElement("u");
+    mark.textContent = text.textContent[index];
+    text.replaceWith(text.textContent.slice(0, index), mark, text.textContent.slice(index + 1));
+    item.dataset.key = key;
+  }
+  const accessKey = event => {
+    const root = event.target.closest(".submenu") || menu;
+    const item = choices(root).find(node => node.dataset.key === event.key.toLowerCase());
+    if (!item) return false;
+    event.preventDefault();
+    if (!event.repeat) {
+      const group = item.parentElement;
+      if (group.hasAttribute("data-menu-parent")) {
+        expand(group);
+        (choices(group.lastElementChild)[0] || group.querySelector(".start-empty"))?.focus();
+      } else item.click();
+    }
+    return true;
+  };
   menu.addEventListener("keydown", event => {
+    cancelHover();
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const button = event.target;
     const parent = button.parentElement;
@@ -213,5 +253,5 @@ export function bindStart(menu, { compact, close, open, restart }) {
     else power.showModal();
   });
 
-  return { refresh, updateButtons, visit: lists.visit, collapse: () => collapse(menu) };
+  return { accessKey, refresh, updateButtons, visit: lists.visit, collapse: () => collapse(menu) };
 }

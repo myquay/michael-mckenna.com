@@ -18,7 +18,7 @@ export function displaySettings(value) {
     ? value.scheme : "classic";
   const desktop = typeof value?.desktop === "string" && /^#[0-9a-f]{6}$/i.test(value.desktop)
     ? value.desktop.toLowerCase() : schemes[scheme].desktop;
-  return { scheme, desktop };
+  return { scheme, desktop, motion: value?.motion !== false };
 }
 
 export function readDisplay(raw) {
@@ -38,7 +38,8 @@ export function shortcutColour(hex) {
   return luminance > 0.179 ? "#000" : "#fff";
 }
 
-export function paintDisplay(element, { scheme, desktop }) {
+export function paintDisplay(element, { scheme, desktop, motion = true }) {
+  element.dataset.motion = motion ? "on" : "off";
   const { title, face, light, shadow } = schemes[scheme];
   element.style.setProperty("--color-desktop", desktop);
   element.style.setProperty("--shortcut-text", shortcutColour(desktop));

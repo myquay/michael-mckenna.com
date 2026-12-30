@@ -6,19 +6,17 @@
     <span class="taskbar-divider" aria-hidden="true"></span>
     <button type="button" data-reading="focus" title="Distraction-free reading" aria-pressed="false">Focus</button>
     <button type="button" data-reading="print">Print...</button>
+    {{ if .article }}<button type="button" data-favourite aria-pressed="false">Add to Favourites</button>{{ end }}
+  {{ else if .viewMenuId }}
+    <button type="button" data-explorer-menu="file" aria-haspopup="menu" aria-expanded="false"><u>F</u>ile</button>
+    <button type="button" data-explorer-menu="edit" aria-haspopup="menu" aria-expanded="false"><u>E</u>dit</button>
+    {{ partial "view-menu.html" (dict "id" .viewMenuId) }}
+    <button type="button" data-explorer-menu="help" aria-haspopup="menu" aria-expanded="false"><u>H</u>elp</button>
   {{ else }}
     <button type="button" disabled>File</button>
     <button type="button" disabled>Edit</button>
-    {{ with .viewMenuId }}
-      {{ partial "view-menu.html" (dict "id" .) }}
-    {{ else }}
-      <button type="button" disabled>View</button>
-    {{ end }}
-  {{ end }}
-  {{ if .article }}
-    <button type="button" data-favourite aria-pressed="false">Add to Favourites</button>
-  {{ else if not .reader }}
+    <button type="button" disabled>View</button>
     <button type="button" disabled>Tools</button>
+    <button type="button" disabled>Help</button>
   {{ end }}
-  {{ if not .reader }}<button type="button" disabled>Help</button>{{ end }}
 </nav>

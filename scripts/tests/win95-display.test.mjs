@@ -6,15 +6,15 @@ import {
 
 test("invalid settings cannot inject styles or select inherited properties", () => {
   for (const value of [null, "", "{", "[]", '{"scheme":"__proto__","desktop":"url(bad)"}']) {
-    assert.deepEqual(readDisplay(value), { scheme: "classic", desktop: "#008080" });
+    assert.deepEqual(readDisplay(value), { scheme: "classic", desktop: "#008080", motion: true });
   }
   assert.equal(displaySettings({ scheme: "plum", desktop: "red" }).desktop, schemes.plum.desktop);
 });
 
 test("all colour schemes and custom desktop colours survive a storage round trip", () => {
   for (const [scheme, palette] of Object.entries(schemes)) {
-    assert.deepEqual(displaySettings({ scheme }), { scheme, desktop: palette.desktop });
-    assert.deepEqual(readDisplay(JSON.stringify({ scheme, desktop: "#ABCDEF" })), { scheme, desktop: "#abcdef" });
+    assert.deepEqual(displaySettings({ scheme }), { scheme, desktop: palette.desktop, motion: true });
+    assert.deepEqual(readDisplay(JSON.stringify({ scheme, desktop: "#ABCDEF" })), { scheme, desktop: "#abcdef", motion: true });
   }
 });
 
@@ -28,7 +28,7 @@ test("shortcut text adapts to the brightness of the solid desktop colour", () =>
 test("preview changes stay scoped to the preview until applied", () => {
   const surface = () => {
     const values = new Map();
-    return { style: { setProperty: (key, value) => values.set(key, value) }, values };
+    return { dataset: {}, style: { setProperty: (key, value) => values.set(key, value) }, values };
   };
   const root = surface(), preview = surface();
   paintDisplay(root, displaySettings());

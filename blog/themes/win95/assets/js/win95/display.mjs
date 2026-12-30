@@ -2,7 +2,7 @@ import { displayKey, displaySettings, paintDisplay, readDisplay, schemes } from 
 
 export function bindDisplay(dialog, close) {
   const form = dialog.querySelector("form");
-  const { scheme, desktop } = form.elements;
+  const { scheme, desktop, motion } = form.elements;
   const preview = dialog.querySelector(".display-preview");
   const swatches = dialog.querySelector(".display-swatches");
   const apply = dialog.querySelector("[data-display-apply]");
@@ -19,12 +19,13 @@ export function bindDisplay(dialog, close) {
     for (const swatch of swatches.children) {
       swatch.setAttribute("aria-pressed", String(swatch.value === desktop.value));
     }
-    apply.disabled = saved.scheme === scheme.value && saved.desktop === desktop.value;
+    apply.disabled = saved.scheme === scheme.value && saved.desktop === desktop.value && saved.motion === motion.checked;
     status.textContent = temporary ? "Changes last for this page only." : "";
   };
   const load = settings => {
     scheme.value = settings.scheme;
     desktop.value = settings.desktop;
+    motion.checked = settings.motion;
     render();
   };
   for (const [key, { name }] of Object.entries(schemes)) scheme.add(new Option(name, key));
@@ -47,7 +48,7 @@ export function bindDisplay(dialog, close) {
     swatches.append(button);
   }
   const commit = () => {
-    saved = displaySettings({ scheme: scheme.value, desktop: desktop.value });
+    saved = displaySettings({ scheme: scheme.value, desktop: desktop.value, motion: motion.checked });
     paintDisplay(document.documentElement, saved);
     try {
       localStorage.setItem(displayKey, JSON.stringify(saved));
@@ -58,8 +59,9 @@ export function bindDisplay(dialog, close) {
     render();
     if (!temporary) status.textContent = "Saved on this browser.";
   };
-  scheme.addEventListener("change", () => load(displaySettings({ scheme: scheme.value })));
+  scheme.addEventListener("change", () => load(displaySettings({ scheme: scheme.value, motion: motion.checked })));
   desktop.addEventListener("input", render);
+  motion.addEventListener("change", render);
   dialog.querySelector("[data-display-defaults]").addEventListener("click", () => load(displaySettings()));
   dialog.querySelectorAll("[data-display-cancel]").forEach(button => button.addEventListener("click", close));
   apply.addEventListener("click", () => {

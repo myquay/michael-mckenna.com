@@ -1,3 +1,6 @@
+import { bindSound, windowMotion } from "./win95/effects.mjs";
+import { beginBusy, finishBusy } from "./win95/busy.mjs";
+import { systemCommands, keyboardBounds } from "./win95/window-commands.mjs";
 import { bindReader, exitFocus } from "./win95/reading.mjs";
 import { bindDisplay } from "./win95/display.mjs";
 import { bindContextMenu, desktopGrid, itemMenu } from "./win95/context-menu.mjs";
@@ -645,6 +648,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     const preferredOwner = osState.windows[overlayRouteOwnerId];
     const removedActiveWindow = osState.activeWindowId === appId;
     const closing = appWindows.find((root) => root.dataset.windowId === appId);
+    finishBusy(closing);
+    finishBusy(taskbarButton(appId));
+    latestExplorerNavigations.delete(appId);
+    latestWindowActivations.delete(appId);
     const opener = windowOpeners.get(closing);
     windowOpeners.delete(closing);
 
@@ -687,6 +694,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
   };
 
+  const animateWindow = windowMotion(isCompactMode);
+  const taskbarButton = id => Array.from(taskbarApps.children).find(button => button.dataset.taskbarApp === id);
+  const taskbarBounds = id => taskbarButton(id)?.getBoundingClientRect();
+
   const minimizeWindowState = (appId) => {
     const item = osState.windows[appId] || ensureWindowState(appId, "normal");
 
@@ -694,6 +705,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       return;
     }
 
+    animateWindow(appWindows.find(root => root.dataset.windowId === appId), taskbarBounds(appId), false);
     item.previousState = item.state === "minimized" ? item.previousState || "normal" : item.state;
     item.state = "minimized";
 
@@ -1165,7 +1177,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
   const activateWindow = (appId, { requestedState, historyMode = "push", directModal = false } = {}) => {
     const launcher = document.activeElement;
-    const activationId = (latestWindowActivations.get(appId) || 0) + 1;
+    const activationId = Symbol(appId);
     latestWindowActivations.set(appId, activationId);
     const activation = (async () => {
       const proposed = proposedWindowState(appId, requestedState);
@@ -1176,6 +1188,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
       const priorOwnerId = resolveRouteOwner()?.id || null;
       const opening = !osState.windows[appId];
+      const restoring = osState.windows[appId]?.state === "minimized" ? taskbarBounds(appId) : null;
       const replacingDirectModalRoute = Boolean(directModalRouteId && directModalRouteId !== appId);
       let root;
 
@@ -1197,6 +1210,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         windowOpeners.set(root, launcher);
       }
       osState.windows[appId] = { ...proposed, z: nextWindowZ() };
+      rememberTaskbarOrder(appId);
       osState.activeWindowId = appId;
 
       if (isModalApplication(proposed)) {
@@ -1210,6 +1224,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       saveOsState();
       applyWindowState();
 
+      if (restoring) animateWindow(root, restoring, true);
       if (!isModalApplication(proposed) || directModal) {
         syncUrlToWindowStack({ mode: replacingDirectModalRoute ? "replace" : historyMode });
       }
@@ -1238,10 +1253,13 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       : current.state;
     const proposed = proposedWindowState(appId, requestedState);
 
+    const done = beginBusy(taskbarButton(appId), "Opening " + current.title + "…");
     try {
       await activateWindow(appId, { requestedState, historyMode: "replace" });
     } catch {
       fallbackWindowNavigation(proposed);
+    } finally {
+      done();
     }
   };
 
@@ -1335,6 +1353,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       return;
     }
 
+    const focusedId = document.activeElement?.dataset.taskbarApp;
     taskbarApps.replaceChildren();
 
     Object.values(osState.windows)
@@ -1348,6 +1367,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         button.className = "taskbar-button";
         button.type = "button";
         button.dataset.taskbarApp = item.id;
+        button.addEventListener("mousedown", event => {
+          if (event.button === 2) event.preventDefault();
+        });
         button.classList.toggle("is-active", osState.activeWindowId === item.id && item.state !== "minimized");
         button.classList.toggle("is-minimized", item.state === "minimized");
         button.setAttribute("aria-pressed", String(osState.activeWindowId === item.id && item.state !== "minimized"));
@@ -1361,6 +1383,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         });
 
         taskbarApps.append(button);
+        if (focusedId === item.id) button.focus({ preventScroll: true });
       });
   }
 
@@ -1615,8 +1638,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     closeStartMenu();
     closeViewMenu();
 
+    const done = beginBusy(context.windowEl, "Opening " + proposed.title + "…");
     activateWindow(targetWindowId, { requestedState: targetState })
-      .catch(() => fallbackWindowNavigation(proposed));
+      .catch(() => fallbackWindowNavigation(proposed)).finally(done);
     return true;
   };
 
@@ -1653,9 +1677,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       return true;
     }
 
-    const navigationId = (latestExplorerNavigations.get(sourceWindowId) || 0) + 1;
+    const navigationId = Symbol(sourceWindowId);
     latestExplorerNavigations.set(sourceWindowId, navigationId);
 
+    const done = beginBusy(context.windowEl, "Opening " + (trigger.dataset.name || trigger.textContent.trim()) + "…");
     fetchWindowFragment(destination.pathname).then(async (fragmentDocument) => {
       if (navigationId !== latestExplorerNavigations.get(sourceWindowId)) {
         return;
@@ -1703,8 +1728,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       syncUrlToWindowStack({ mode: "push" });
       focusActiveContent({ restore: false });
     }).catch(() => {
-      window.location.assign(destination.href);
-    });
+      if (navigationId === latestExplorerNavigations.get(sourceWindowId)) window.location.assign(destination.href);
+    }).finally(done);
     return true;
   };
 
@@ -1816,6 +1841,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   };
 
   const bindExplorerView = (context) => {
+    if (context?.viewMenuButton) context.viewMenuButton.disabled = !context.list;
     if (!context?.list) {
       return;
     }
@@ -1979,7 +2005,15 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         const menu = event.target.closest('[role="menu"]');
         const child = event.target.closest(".window-dropdown-parent");
-        if (event.key === "ArrowLeft" && menu !== context.viewMenu) {
+        const match = Array.from(menu.querySelectorAll("button:enabled")).find(button =>
+          button.closest('[role="menu"]') === menu && button.querySelector("u")?.textContent.toLowerCase() === event.key.toLowerCase());
+        if (match) {
+          event.preventDefault();
+          if (match.classList.contains("has-submenu")) {
+            match.focus();
+            match.parentElement.querySelector("[data-arrange-icons]")?.focus();
+          } else match.click();
+        } else if (event.key === "ArrowLeft" && menu !== context.viewMenu) {
           event.preventDefault();
           child.querySelector(".has-submenu").focus();
         } else if (child && menu === context.viewMenu && ["ArrowRight", "Enter", " "].includes(event.key)) {
@@ -2385,6 +2419,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     dismissDialog(rssSetupWindow);
   };
 
+  const playSound = bindSound();
   const openDeviceErrorDialog = (drive = "floppy-a") => {
     if (!deviceErrorDialog) {
       return;
@@ -2409,6 +2444,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     dialogOpeners.set(deviceErrorDialog, document.activeElement);
     deviceErrorDialog.classList.add("is-open");
+    playSound("error");
     applyModalState();
     focusModal(deviceErrorDialog);
     defaultButton?.focus();
@@ -2928,12 +2964,16 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   const openApplicationShortcut = (shortcut) => openApplication(
     shortcut.dataset.shortcutUrl || desktopUrl,
     shortcut.dataset.shortcutWindowId,
-    shortcut.dataset.shortcutRestore === "previous"
+    { restorePrevious: shortcut.dataset.shortcutRestore === "previous",
+      launcher: shortcut.matches(".desktop-shortcut") ? shortcut : startButton }
   );
 
   // Find results carry canonical paths. Resolve the application from the
   // same window fragment used by a desktop shortcut.
-  const openApplication = async (url, targetWindowId, restorePrevious = true, newWindow = false) => {
+  const openApplication = async (url, targetWindowId, {
+    restorePrevious = true, newWindow = false, launcher = startButton
+  } = {}) => {
+    const done = beginBusy(launcher, "Opening " + (launcher?.querySelector(".shortcut-label")?.textContent || applications[targetWindowId]?.title || url) + "…");
     try {
       if (url === desktopUrl) {
         await ensureOsContext();
@@ -2969,10 +3009,12 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       await activateWindow(windowId, { requestedState });
     } catch {
       window.location.assign(url);
+    } finally {
+      done();
     }
   };
 
-  const closeFind = () => dismissDialog(findDialog);
+  const closeFind = () => { finishBusy(findDialog); dismissDialog(findDialog); };
   const prepareFind = bindFind(findDialog, {
     close: closeFind,
     isCompact: isCompactMode,
@@ -3093,6 +3135,22 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       appWindow.dataset.windowControlsBound = "true";
       const appId = appWindow.dataset.windowId;
       const titlebar = appWindow.querySelector(".window-titlebar");
+      const bar = appWindow.querySelector(".window-menu");
+      if (appWindow.matches(".explorer-window")) {
+        bar?.addEventListener("keydown", event => {
+          if (event.altKey || event.metaKey || event.ctrlKey || event.target.closest('[role="menu"]')) return;
+          const buttons = Array.from(bar.querySelectorAll("[data-explorer-menu], [data-view-menu-button]:enabled"));
+          const match = buttons.find(button => button.querySelector("u")?.textContent.toLowerCase() === event.key.toLowerCase());
+          if (match || event.key === "ArrowDown") {
+            event.preventDefault();
+            (match || event.target).click();
+          } else if (["ArrowLeft", "ArrowRight"].includes(event.key)) {
+            event.preventDefault();
+            const index = buttons.indexOf(event.target);
+            buttons[(index + (event.key === "ArrowLeft" ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+          }
+        });
+      }
 
       addWindowResizeHandles(appWindow, appId);
       if (appWindow.hasAttribute("data-reader")) bindReader(appWindow);
@@ -3113,7 +3171,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       titlebar?.addEventListener("pointerdown", (event) => {
         const item = osState.windows[appId];
 
-        if (event.button !== 0 || isCompactMode() || event.target.closest("[data-window-action]") || !item?.capabilities?.move || item.state !== "normal") {
+        if (event.button !== 0 || isCompactMode() || event.target.closest("[data-window-action], [data-system-menu]") || !item?.capabilities?.move || item.state !== "normal") {
           return;
         }
 
@@ -3150,7 +3208,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       });
 
       titlebar?.addEventListener("dblclick", (event) => {
-        if (isCompactMode() || event.target.closest("[data-window-action]") || osState.windows[appId]?.capabilities?.maximize === false) {
+        if (isCompactMode() || event.target.closest("[data-window-action], [data-system-menu]") || osState.windows[appId]?.capabilities?.maximize === false) {
           return;
         }
 
@@ -3168,8 +3226,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
           if (action === "close") {
             event.preventDefault();
-            if (!appWindow.dispatchEvent(new CustomEvent("window-before-close", { cancelable: true }))) return;
-            removeWindowState(appId);
+            closeApplication(appId);
             return;
           }
 
@@ -3282,7 +3339,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       else closeArrangeMenu();
     });
     arrangeButton.closest(".taskbar").addEventListener("contextmenu", event => {
-      if (isCompactMode() || event.target.closest(".tray, .start-button")) return;
+      if (isCompactMode() || event.target.closest(".tray, .start-button, [data-taskbar-app]")) return;
       event.preventDefault();
       open(event.clientX || arrangeButton.getBoundingClientRect().left);
     });
@@ -3442,7 +3499,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   const refreshDesktop = async () => {
     windowFragmentCache.delete(desktopUrl);
     osContextPromise = null;
-    const fragment = await ensureOsContext();
+    const fragment = await ensureOsContext().finally(beginBusy(desktop, "Refreshing desktop…"));
     if (!fragment.querySelector(".desktop-shortcut")) throw new Error("Missing desktop shortcuts");
     const focusedId = document.activeElement.dataset.shortcutId;
     shortcuts.forEach(shortcut => shortcut.remove());
@@ -3457,7 +3514,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     const item = osState.windows[id];
     const path = normalizePath(item.url);
     windowFragmentCache.delete(path);
-    const fragment = await fetchWindowFragment(path);
+    const fragment = await fetchWindowFragment(path).finally(beginBusy(context.windowEl, "Refreshing folder…"));
     if (osState.windows[id] !== item || !context.windowEl.isConnected) return;
     const source = Array.from(fragment.querySelectorAll("[data-window-id]"))
       .find(root => root.dataset.windowId === (item.contentWindowId || id));
@@ -3466,20 +3523,77 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     return "Folder refreshed.";
   };
 
-  const contextCommands = target => {
-    if (target.closest("input, textarea, [contenteditable=true], .document-content")) return null;
-    const item = target.closest(".desktop-shortcut, [data-file-item], .tree-link");
-    if (item) {
-      return itemMenu(item, {
-        openWindow: (path, id) => openApplication(path, id, true, true),
-        copyText
-      });
+  const closeApplication = id => {
+    const root = appWindows.find(el => el.dataset.windowId === id);
+    if (root && !root.dispatchEvent(new CustomEvent("window-before-close", { cancelable: true }))) return;
+    removeWindowState(id);
+  };
+
+  const windowCommand = async (id, command) => {
+    const item = osState.windows[id];
+    if (!item) return;
+    if (command === "Close") return closeApplication(id);
+    if (command === "Minimize") return minimizeWindowState(id);
+    if (item.state === "minimized") {
+      if (command === "Restore") return activateTaskbarWindow(id);
+      return activateWindow(id, { requestedState: "maximized", historyMode: "replace" });
     }
+    if (command === "Restore" || command === "Maximize") {
+      toggleMaximizeWindowState(id);
+      focusActiveContent();
+      return;
+    }
+    focusWindowState(id);
+    const root = appWindows.find(el => el.dataset.windowId === id);
+    root.querySelector("[data-system-menu]")?.focus();
+    keyboardBounds(root, command, clampWindowBounds(id, item),
+      { width: item.minWidth || 280, height: item.minHeight || 180 }, viewportBounds(), bounds => {
+        Object.assign(item, bounds, { restoreBounds: bounds });
+        saveOsState();
+        applyWindowState();
+      });
+  };
+
+  const fileCommands = item => itemMenu(item, {
+    openWindow: (path, id) => openApplication(path, id, {
+      newWindow: true, launcher: item.closest("[data-window-id]") || item
+    }),
+    copyText
+  });
+
+  const explorerMenu = button => {
+    const root = button.closest("[data-window-id]");
+    const selected = root.querySelector("[data-file-item].is-selected");
+    const actions = selected ? fileCommands(selected)?.commands : [];
+    const action = label => actions?.find(entry => entry?.label === label) || { label, disabled: true };
+    const menus = {
+      file: [action("Open"), action("Open in New Window"), null,
+        { label: "Close", run: () => closeApplication(root.dataset.windowId) }],
+      edit: [action("Copy Link")],
+      help: [{ label: "Keyboard Shortcuts...", run: () => document.getElementById("keyboard-help").showModal() }]
+    };
+    return { item: button, label: button.textContent, commands: menus[button.dataset.explorerMenu] };
+  };
+
+  const contextCommands = target => {
+    if (target.closest("input, textarea, [contenteditable=true], .document-content, [data-window-action]")) return null;
+    const menuButton = target.closest("[data-explorer-menu]");
+    if (menuButton) return explorerMenu(menuButton);
+    const task = target.closest("[data-taskbar-app]");
+    const icon = target.closest(".window-titlebar")?.querySelector("[data-system-menu]");
+    if (task || icon) {
+      const id = task ? task.dataset.taskbarApp : icon.closest("[data-window-id]").dataset.windowId;
+      const item = osState.windows[id];
+      if (!item) return null;
+      return { item: icon, label: item.title, commands: systemCommands(item, isCompactMode(), command => windowCommand(id, command)) };
+    }
+    const item = target.closest(".desktop-shortcut, [data-file-item], .tree-link");
+    if (item) return fileCommands(item);
     if (target === desktop) {
       const commands = [];
       if (!isCompactMode()) {
         commands.push({ label: "Arrange Icons by Name", run: () => arrangeDesktop(false) },
-          { label: "Restore Icon Positions", run: () => arrangeDesktop(true) }, null);
+          { label: "Restore Icon Positions", key: "i", run: () => arrangeDesktop(true) }, null);
       }
       commands.push({ label: "Refresh", run: refreshDesktop }, null, { label: "Properties", run: openDisplay });
       return { label: "Desktop", commands };
@@ -3491,7 +3605,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     const icons = list.dataset.view === "icons" && !list.hasAttribute("data-book-list");
     const sorts = { name: "Name", type: list.hasAttribute("data-book-list") ? "Author" : "Type", date: "Date" };
     const commands = Object.entries(sorts).map(([sort, label]) => ({
-      label: "Arrange Icons by " + label,
+      label: "Arrange Icons by " + label, key: label[0].toLowerCase(),
       run: () => sortExplorerItems(context, sort, { save: true, lineUp: icons })
     }));
     if (icons) commands.push({ label: "Line Up Icons", run: () => lineUpExplorerIcons(context, { save: true }) });
@@ -3624,6 +3738,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
     const dialog = event.target.closest('[role="dialog"]');
     const menu = explorerContexts.find((context) => context.viewMenu?.classList.contains("is-open"));
+    if (startMenu?.classList.contains("is-open") && !event.target.closest("input, textarea, select, [contenteditable=true]")
+      && !event.altKey && !event.ctrlKey && !event.metaKey && start.accessKey(event)) return;
     if (event.key === "F3" && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
       if (dialog && dialog !== findDialog) return;
       event.preventDefault();

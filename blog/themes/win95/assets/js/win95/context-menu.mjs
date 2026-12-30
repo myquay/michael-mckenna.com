@@ -19,7 +19,7 @@ export function itemMenu(item, { openWindow, copyText }) {
   const commands = [{ label: "Open", primary: true, run: () => item.click() }];
   if (id && (isExplorerWindowId(id) || (id.startsWith("document-") && item.dataset.openWindowKind !== "modal"))) {
     const path = item.dataset.openUrl || item.dataset.shortcutUrl;
-    commands.push({ label: "Open in New Window", run: () => openWindow(path, id) });
+    commands.push({ label: "Open in New Window", key: "n", run: () => openWindow(path, id) });
   }
   if (item.href && !(item.pathname === "/" && id)) {
     commands.push(null, { label: "Copy Link", run: async () =>
@@ -34,12 +34,14 @@ export function bindContextMenu({ commandsFor, viewport }) {
   const menu = document.createElement("div");
   menu.className = "window-dropdown context-menu";
   menu.setAttribute("role", "menu");
+  menu.tabIndex = -1;
   const status = document.createElement("div");
   status.className = "context-status";
   status.setAttribute("role", "status");
   document.body.append(menu, status);
   let timer;
   let opener;
+  let trigger;
 
   const announce = message => {
     clearTimeout(timer);
@@ -47,17 +49,23 @@ export function bindContextMenu({ commandsFor, viewport }) {
     timer = setTimeout(() => { status.textContent = ""; }, 2400);
   };
   const close = (restore = false) => {
+    trigger?.setAttribute("aria-expanded", "false");
+    trigger = null;
     menu.classList.remove("is-open");
     menu.replaceChildren();
     if (restore && opener?.getClientRects().length) opener.focus({ preventScroll: true });
     opener = null;
   };
   const show = (event, keyboard) => {
-    const target = event.target;
+    const target = event.target.closest("[data-system-menu], [data-explorer-menu]") || event.target;
     const context = commandsFor(target);
     if (!context) return;
     event.preventDefault();
     close();
+    if (target.matches("[data-system-menu], [data-explorer-menu]")) {
+      trigger = target;
+      trigger.setAttribute("aria-expanded", "true");
+    }
     context.item?.focus({ preventScroll: true });
     opener = context.item || document.activeElement;
     menu.setAttribute("aria-label", context.label);
@@ -74,7 +82,15 @@ export function bindContextMenu({ commandsFor, viewport }) {
       button.type = "button";
       button.setAttribute("role", "menuitem");
       button.tabIndex = -1;
-      button.textContent = command.label;
+      button.disabled = Boolean(command.disabled);
+      const key = command.key || command.label[0].toLowerCase();
+      const index = command.label.toLowerCase().indexOf(key);
+      if (!button.disabled && !menu.querySelector('[data-key="' + key + '"]') && index >= 0) {
+        button.dataset.key = key;
+        const underline = document.createElement("u");
+        underline.textContent = command.label[index];
+        button.append(command.label.slice(0, index), underline, command.label.slice(index + 1));
+      } else button.textContent = command.label;
       if (command.primary) button.classList.add("is-default");
       button.addEventListener("click", async () => {
         close(true);
@@ -93,9 +109,18 @@ export function bindContextMenu({ commandsFor, viewport }) {
       keyboard ? box.bottom : event.clientY, menu.offsetWidth, menu.offsetHeight, viewport());
     menu.style.left = point.left + "px";
     menu.style.top = point.top + "px";
-    menu.querySelector("button").focus({ preventScroll: true });
+    (menu.querySelector("button:enabled") || menu).focus({ preventScroll: true });
   };
 
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-system-menu], [data-explorer-menu]");
+    if (!button) return;
+    if (button.hasAttribute("data-system-menu") && event.detail === 2) {
+      close();
+      button.closest("[data-window-id]").querySelector('[data-window-action="close"]')?.click();
+    } else if (trigger === button) close(true);
+    else show(event, true);
+  });
   document.addEventListener("contextmenu", event => {
     if (event.defaultPrevented || event.shiftKey || event.pointerType === "touch") return;
     if (menu.contains(event.target)) {
@@ -111,15 +136,29 @@ export function bindContextMenu({ commandsFor, viewport }) {
     }
   });
   menu.addEventListener("keydown", event => {
-    if (["Escape", "Tab", "F3"].includes(event.key)) {
+    const match = Array.from(menu.querySelectorAll("[data-key]")).find(button => button.dataset.key === event.key.toLowerCase());
+    if (trigger?.dataset.explorerMenu && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+      event.preventDefault();
+      const bar = trigger.closest(".window-menu");
+      const buttons = Array.from(bar.querySelectorAll("[data-explorer-menu], [data-view-menu-button]:enabled"));
+      const index = buttons.indexOf(trigger);
+      close();
+      const next = buttons[(index + (event.key === "ArrowLeft" ? -1 : 1) + buttons.length) % buttons.length];
+      next.focus();
+      next.click();
+    } else if (match && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      match.click();
+    } else if (["Escape", "Tab", "F3"].includes(event.key)) {
       if (event.key !== "F3") event.preventDefault();
       close(true);
     } else {
-      moveMenuFocus(event, Array.from(menu.querySelectorAll("button")));
+      moveMenuFocus(event, Array.from(menu.querySelectorAll("button:enabled")));
     }
   });
   const dismiss = event => {
-    if (opener && !menu.contains(event.target)) close();
+    if (event.type === "pointerdown" && !menu.contains(event.target)) status.textContent = "";
+    if (opener && !menu.contains(event.target) && !trigger?.contains(event.target)) close();
   };
   document.addEventListener("pointerdown", dismiss, true);
   document.addEventListener("focusin", dismiss);
