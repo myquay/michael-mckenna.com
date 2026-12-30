@@ -37,6 +37,7 @@
   (resources.Get "css/win95/50-responsive.css")
   (resources.Get "css/win95/55-books.css")
   (resources.Get "css/win95/60-conversations.css")
+  (resources.Get "css/win95/65-reading.css")
 }}
 {{ $css := $cssParts | resources.Concat "css/win95.css" | minify | fingerprint }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">

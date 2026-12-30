@@ -5,14 +5,15 @@
 {{ $windowId := printf "document-%s" $page.File.UniqueID }}
 {{ if ne $file.application "document" }}{{ $windowId = $file.application }}{{ end }}
 {{ $isModal := eq $file.window "modal" }}
+{{ $reader := and (not $isModal) (or $isReview (in (slice "post" "note" "project") $page.Section)) }}
 {{ $windowClass := .class }}
 {{ $indieWeb := site.Params.IndieWeb }}
 {{ if and $isModal $windowClass }}{{ $windowClass = "is-normal" }}{{ end }}
-<section class="app-window document-window{{ with $windowClass }} {{ . }}{{ end }}" data-window-id="{{ $windowId }}" data-window-kind="{{ $file.window }}" data-window-url="{{ $page.RelPermalink }}" data-window-title="{{ $file.name }}" data-window-icon="{{ $file.icon }}" data-window-contract-version="{{ partial "window-contract-version.html" $page }}" data-window-default-x="124" data-window-default-y="46" data-window-default-width="820" data-window-default-height="560" data-window-min-width="360" data-window-min-height="260" data-window-fixed-size="{{ if $isModal }}true{{ else }}false{{ end }}" data-window-taskbar="{{ if $isModal }}false{{ else }}true{{ end }}" {{ if .hidden }}hidden{{ end }} role="{{ if $isModal }}dialog{{ else }}article{{ end }}" aria-labelledby="{{ .titleId }}"{{ if $isModal }} tabindex="-1"{{ end }}>
+<section class="app-window document-window{{ with $windowClass }} {{ . }}{{ end }}" {{ if $reader }}data-reader {{ end }}data-window-id="{{ $windowId }}" data-window-kind="{{ $file.window }}" data-window-url="{{ $page.RelPermalink }}" data-window-title="{{ $file.name }}" data-window-icon="{{ $file.icon }}" data-window-contract-version="{{ partial "window-contract-version.html" $page }}" data-window-default-x="124" data-window-default-y="46" data-window-default-width="820" data-window-default-height="560" data-window-min-width="360" data-window-min-height="260" data-window-fixed-size="{{ if $isModal }}true{{ else }}false{{ end }}" data-window-taskbar="{{ if $isModal }}false{{ else }}true{{ end }}" {{ if .hidden }}hidden{{ end }} role="{{ if $isModal }}dialog{{ else }}article{{ end }}" aria-labelledby="{{ .titleId }}"{{ if $isModal }} tabindex="-1"{{ end }}>
   {{ partial "window-titlebar.html" (dict "icon" $file.icon "titleId" .titleId "title" $file.name "modal" $isModal "controlClass" "document-window-control") }}
-  {{ partial "window-menu.html" (dict "label" "Document menu" "article" (or (eq $page.Section "post") $isReview)) }}
+  {{ partial "window-menu.html" (dict "label" "Document menu" "reader" $reader "article" (or (eq $page.Section "post") $isReview)) }}
 
-  <article class="document-content h-entry{{ if $isReview }} h-review book-review{{ end }}"{{ with $page.File }} data-repository-content-path="blog/content/{{ .Path }}"{{ end }}>
+  <article {{ if $reader }}tabindex="0" {{ end }}class="document-content h-entry{{ if $isReview }} h-review book-review{{ end }}"{{ with $page.File }} data-repository-content-path="blog/content/{{ .Path }}"{{ end }}>
     {{ if $isReview }}<p class="book-back"><a href="{{ (site.GetPage "/books").RelPermalink }}" data-open-kind="folder" data-open-window-id="{{ partial "explorer-window-id.html" (site.GetPage "/books") }}" data-open-url="{{ (site.GetPage "/books").RelPermalink }}">← Books</a></p>{{ end }}
     {{ if $isReview }}
       <span class="p-name" hidden>{{ $page.Title }}</span>
@@ -61,9 +62,20 @@
         </nav>
       {{ end }}
     {{ end }}
+    {{ if $reader }}<p class="print-source">{{ $page.Permalink }}</p>{{ end }}
   </article>
 
   {{ partial "webmentions.html" $page }}
 
+  {{ if $reader }}
+    <footer class="explorer-statusbar reading-status">
+      <span>{{ $file.name }}</span>
+      <div class="reading-meter">
+        <progress aria-label="Reading progress" max="100" value="0"></progress>
+        <span aria-hidden="true" data-percent>0%</span>
+      </div>
+    </footer>
+  {{ else }}
   {{ partial "window-statusbar.html" (dict "primary" $file.name "secondary" $file.type) }}
+  {{ end }}
 </section>

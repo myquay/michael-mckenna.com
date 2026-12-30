@@ -120,6 +120,7 @@ export function bindStart(menu, { compact, close, open, restart }) {
       const saved = lists.has(button.closest("[data-window-url]").dataset.windowUrl);
       button.setAttribute("aria-pressed", String(saved));
       button.textContent = saved ? "Remove from Favourites" : "Add to Favourites";
+      button.title = button.textContent;
     }
   };
   document.addEventListener("click", event => {
