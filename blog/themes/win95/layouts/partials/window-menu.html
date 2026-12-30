@@ -1,15 +1,24 @@
 <nav class="window-menu" aria-label="{{ .label }}">
-  <button type="button" disabled>File</button>
-  <button type="button" disabled>Edit</button>
-  {{ with .viewMenuId }}
-    {{ partial "view-menu.html" (dict "id" .) }}
+  {{ if .reader }}
+    <button type="button" data-reading="smaller" title="Decrease text size" aria-label="Decrease text size">A−</button>
+    <button type="button" data-reading="reset" title="Reset text size" aria-label="Reset text size">100%</button>
+    <button type="button" data-reading="larger" title="Increase text size" aria-label="Increase text size">A+</button>
+    <span class="taskbar-divider" aria-hidden="true"></span>
+    <button type="button" data-reading="focus" title="Distraction-free reading" aria-pressed="false">Focus</button>
+    <button type="button" data-reading="print">Print...</button>
   {{ else }}
-    <button type="button" disabled>View</button>
+    <button type="button" disabled>File</button>
+    <button type="button" disabled>Edit</button>
+    {{ with .viewMenuId }}
+      {{ partial "view-menu.html" (dict "id" .) }}
+    {{ else }}
+      <button type="button" disabled>View</button>
+    {{ end }}
   {{ end }}
   {{ if .article }}
     <button type="button" data-favourite aria-pressed="false">Add to Favourites</button>
-  {{ else }}
+  {{ else if not .reader }}
     <button type="button" disabled>Tools</button>
   {{ end }}
-  <button type="button" disabled>Help</button>
+  {{ if not .reader }}<button type="button" disabled>Help</button>{{ end }}
 </nav>

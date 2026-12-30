@@ -1,0 +1,132 @@
+.print-source { display: none; }
+
+[data-reader] .document-content {
+  font-size: calc(16px * var(--reading-scale, 1));
+  overflow-wrap: anywhere;
+  overflow-anchor: none;
+}
+[data-reader] .book-review .document-body { font-size: 1.0625em; }
+[data-reader] .document-content:not(.book-review) .document-header {
+  max-width: 860px;
+  margin-inline: auto;
+}
+[data-reader] .document-header h1 { font-size: clamp(1.45em, 7vw, 1.875em); }
+[data-reader] .document-body pre { font-size: .8125em; }
+[data-reader] .document-body :is(img, video, iframe) { max-width: 100%; }
+[data-reader] .document-body img { height: auto; }
+[data-reader] .window-menu { flex: none; flex-wrap: wrap; }
+[data-reader] .window-menu button { white-space: nowrap; }
+[data-reading="reset"] { min-width: 46px; }
+[data-reading="larger"] { font-weight: bold; }
+[data-reader] .window-menu [data-favourite] { margin-left: auto; }
+[data-reader] .window-menu [data-favourite]::before { content: "☆ "; }
+[data-reader] .window-menu [data-favourite][aria-pressed="true"]::before { content: "★ "; }
+[data-reader] .reading-status { grid-template-columns: minmax(0, 1fr) auto; flex: none; }
+.reading-meter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  box-shadow: var(--bevel-sunken);
+}
+.reading-meter [data-percent] {
+  box-shadow: none;
+  padding: 0;
+  text-align: right;
+  width: 3.5em;
+}
+.reading-meter progress {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  height: 12px;
+  width: 96px;
+  --segments: repeating-linear-gradient(to right, var(--highlight) 0 6px, transparent 6px 8px);
+}
+.reading-meter progress::-webkit-progress-bar { background: transparent; }
+.reading-meter progress::-webkit-progress-value { background: var(--segments); }
+.reading-meter progress::-moz-progress-bar { background: var(--segments); }
+
+@media screen {
+  /* Scroll wide tables inside the article instead of splitting words into letters. */
+  [data-reader] .document-body table { overflow-wrap: normal; }
+  [data-reader] .document-body :is(th, td) { min-width: 5em; }
+
+  body:has(.is-reading) > :not(#desktop),
+  .desktop-shell:has(.is-reading) > :not(.is-reading),
+  .app-window.is-reading > :not(.window-menu, .document-content, .reading-status),
+  .is-reading .window-menu [data-favourite],
+  .is-reading .reading-status > span { display: none !important; }
+  .app-window.document-window.is-reading {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    background: #fff;
+    box-shadow: none;
+    padding: 0;
+  }
+  .is-reading .window-menu { justify-content: center; padding: 6px; }
+  .is-reading .document-content {
+    box-shadow: none;
+    margin: 0;
+    padding: 1.5em max(5vw, (100vw - 68ch) / 2) 3em;
+    line-height: 1.65;
+  }
+  .is-reading .document-body { max-width: none; }
+  .is-reading .document-content:not(.book-review) .document-header { max-width: none; }
+  .is-reading .reading-status { display: block; padding: 0; min-height: 0; }
+  .is-reading .reading-meter { box-shadow: none; padding: 0; }
+  .is-reading .reading-meter progress { width: 100%; height: 3px; background: #eee; --segments: linear-gradient(var(--highlight), var(--highlight)); }
+  .is-reading [data-percent] { display: none; }
+}
+
+@media (max-width: 700px), (max-height: 500px) and (max-width: 900px) {
+  [data-reader] .window-menu button { padding-inline: 7px; min-height: 32px; }
+  [data-reader] .window-menu [data-favourite] { font-size: 0; }
+  [data-reader] .window-menu [data-favourite]::before { font: 20px/1 Arial, sans-serif; }
+}
+
+@media print {
+  html:has([data-reader].is-active),
+  body:has([data-reader].is-active),
+  .desktop-shell:has([data-reader].is-active),
+  .app-window[data-reader].is-active,
+  [data-reader].is-active .document-content {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    background: white;
+    color: black;
+    box-shadow: none;
+    outline: none;
+  }
+  body:has([data-reader].is-active) > :not(#desktop),
+  .desktop-shell:has([data-reader].is-active) > :not([data-reader].is-active),
+  [data-reader].is-active > :not(.document-content),
+  [data-reader] :is(.book-back, .book-navigation, .document-author img) { display: none !important; }
+  [data-reader].is-active .document-content { font: 11pt/1.45 Georgia, serif; }
+  [data-reader] .document-body { max-width: none; }
+  [data-reader] .dt-updated { display: none; }
+  [data-reader] :is(.document-author, .document-header time, .print-source) { font: 9pt Arial, sans-serif; color: #333; }
+  [data-reader] .print-source { display: block; border-top: 1px solid #aaa; padding-top: 8pt; }
+  [data-reader] :is(h1, h2, h3, h4) { break-after: avoid; }
+  [data-reader] :is(img, tr, .book-review-summary) { break-inside: avoid; }
+  [data-reader] .document-body img { max-height: 80vh; object-fit: contain; }
+  [data-reader] .document-body table { display: table; width: 100%; table-layout: fixed; overflow: visible; }
+  [data-reader] .document-body pre,
+  [data-reader] .document-body pre * {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+    overflow: visible !important;
+    color: black !important;
+    background: transparent !important;
+    box-shadow: none;
+  }
+}

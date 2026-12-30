@@ -1,3 +1,4 @@
+import { bindReader, exitFocus } from "./win95/reading.mjs";
 import { bindDisplay } from "./win95/display.mjs";
 import { bindContextMenu, desktopGrid, itemMenu } from "./win95/context-menu.mjs";
 import { bindStart } from "./win95/start.mjs";
@@ -2103,6 +2104,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       const appId = appWindow.dataset.windowId;
       const item = osState.windows[appId];
       const controls = Array.from(appWindow.querySelectorAll("[data-window-action]"));
+      if (appWindow.classList.contains("is-reading") && appId !== osState.activeWindowId) exitFocus(appWindow);
 
       if (!item) {
         appWindow.classList.remove("is-normal", "is-maximized", "is-minimized", "is-modal", "is-active");
@@ -3093,6 +3095,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       const titlebar = appWindow.querySelector(".window-titlebar");
 
       addWindowResizeHandles(appWindow, appId);
+      if (appWindow.hasAttribute("data-reader")) bindReader(appWindow);
 
       const activateWindow = () => {
         const item = osState.windows[appId];
@@ -3610,6 +3613,15 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.isComposing || event.target.closest("dialog[open]")) return;
+    const reading = desktop?.querySelector(".is-reading");
+    if (reading) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        exitFocus(reading);
+        reading.querySelector('[data-reading="focus"]').focus({ preventScroll: true });
+      }
+      return;
+    }
     const dialog = event.target.closest('[role="dialog"]');
     const menu = explorerContexts.find((context) => context.viewMenu?.classList.contains("is-open"));
     if (event.key === "F3" && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
