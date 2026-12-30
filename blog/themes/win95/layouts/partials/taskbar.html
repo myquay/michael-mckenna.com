@@ -26,7 +26,11 @@
     {{ range slice (dict "id" "recent" "name" "Recent Articles" "icon" "2") (dict "id" "favourites" "name" "Favourites" "icon" "star") (dict "id" "categories" "name" "Categories" "icon" "4") }}
       <div data-menu-parent>
         <button class="start-item" type="button" aria-expanded="false" aria-controls="start-{{ .id }}">
-          {{ if eq .icon "star" }}<span class="start-star" aria-hidden="true">★</span>{{ else }}<img src="/images/win95-icons/w95_{{ .icon }}.ico" alt="">{{ end }}
+          {{ if eq .icon "star" }}<svg class="start-star" viewBox="0 0 32 32" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="#241900" d="M14 1h4v5h2v5h11v4h-3v3h-4v4h2v6h-5v-2h-4v-2h-2v2h-4v2H6v-6h2v-4H4v-3H1v-4h11V6h2z"/>
+            <path fill="#ffbf00" d="M15 3h2v5h2v5h10v1h-3v2h-3v2h-2v4h2v4h-2v-2h-4v-2h-2v2h-4v2H9v-4h2v-4H9v-2H6v-2H3v-1h10V8h2z"/>
+            <path fill="#fff58b" d="M15 5h1v10H6v-1h8V9h1z"/><path fill="#b75b00" d="M16 16h7v1h-3v3h-4z"/>
+          </svg>{{ else }}<img src="/images/win95-icons/w95_{{ .icon }}.ico" alt="">{{ end }}
           <span class="start-item-label">{{ .name }}</span>
           <span class="start-arrow" aria-hidden="true"></span>
         </button>
@@ -42,7 +46,7 @@
       </button>
       <div class="submenu" id="start-settings">
         <button type="button" class="submenu-item" data-start-action="display" aria-haspopup="dialog">
-          <img src="/images/win95-icons/w95_16.ico" alt="">Display...
+          <img src="/images/win95-icons/w95_16.ico" alt=""><span class="start-item-label">Display...</span>
         </button>
       </div>
     </div>
@@ -100,7 +104,22 @@
     <button type="button" role="menuitem" data-arrange="undo">Undo Arrange</button>
   </div>
   <div class="tray" aria-label="System tray">
-    <img src="/images/win95-icons/w95_11.ico" alt="Muted volume">
+    <button id="volume-button" class="is-muted" type="button" aria-label="Volume (muted)" aria-expanded="false" aria-controls="volume-panel">
+      <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <path fill="#000" d="M0 5h3V4h2V2h2V1h2v14H7v-1H5v-2H3v-1H0z"/>
+        <path fill="#ffd832" d="M1 6h3V5h2V3h2v10H6v-2H4v-1H1z"/>
+        <path fill="#fff" d="M1 6h3v1H1zm6-3h1v9H7z"/>
+        <path class="sound-waves" stroke="#111" fill="none" d="M10 5l2 2v2l-2 2m2-8 3 3v4l-3 3"/>
+        <path class="mute-cross" stroke="#bd0000" stroke-width="2" d="M9 6l6 6m0-6-6 6"/>
+      </svg>
+    </button>
+    <section id="volume-panel" aria-label="Volume settings" hidden>
+      <label for="sound-level">Volume <output for="sound-level">30%</output></label>
+      <input type="range" min="0" max="100" id="sound-level">
+      <label><input type="checkbox" checked> Mute</label>
+      <button type="button" class="setup-button" data-test-sound disabled>Test Sound</button>
+      <div role="status"></div>
+    </section>
     <button class="tray-time" id="tray-time-button" type="button" aria-haspopup="dialog" aria-controls="date-time-properties" aria-expanded="false">
       <time id="tray-time">8:25 PM</time>
     </button>

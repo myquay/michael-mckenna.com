@@ -372,11 +372,6 @@
   padding: 2px 6px;
 }
 
-.window-menu > button::first-letter,
-.window-menu-button::first-letter {
-  text-decoration: underline;
-}
-
 .window-menu > button:not(:disabled):hover,
 .window-menu > button:focus-visible,
 .window-menu-button:hover,

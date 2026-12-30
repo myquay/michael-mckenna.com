@@ -1,3 +1,4 @@
+import { beginBusy } from "./busy.mjs";
 import { bindIconNavigation, setTabStop } from "./core/keyboard.mjs";
 import { bindSelectableItem, selectExclusive } from "./core/selection.mjs";
 
@@ -74,6 +75,7 @@ export function bindFind(dialog, { isCompact, open, close }) {
   function loadIndex() {
     if (indexRequest) return indexRequest;
     clear("Loading…");
+    const done = beginBusy(dialog, "Loading search index…");
     indexRequest = fetch(dialog.dataset.index).then(async (response) => {
       if (!response.ok) throw new Error("Search index unavailable");
       const entries = await response.json();
@@ -86,7 +88,7 @@ export function bindFind(dialog, { isCompact, open, close }) {
     }).catch(() => {
       indexRequest = null;
       clear("Search unavailable", "Could not load the file list. Select Find Now to try again.");
-    });
+    }).finally(done);
     return indexRequest;
   }
 
