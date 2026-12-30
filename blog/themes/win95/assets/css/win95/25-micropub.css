@@ -346,12 +346,12 @@
 .mp-error { color: #800000; margin: 4px 8px; padding: 7px; background: #ffffe1; border: 1px solid #808080; }
 .mp-dialog { background: var(--surface); border: 0; padding: 3px; box-shadow: var(--bevel-raised), 3px 3px #0008; width: min(410px, calc(100vw - 24px)); font: 12px var(--font-ui); }
 .mp-dialog::backdrop { background: #0003; }
-.mp-dialog-title { background: #000080; color: white; font-weight: bold; padding: 5px; }
+.mp-dialog-title { background: var(--menu-blue); color: white; font-weight: bold; padding: 5px; }
 .mp-dialog-body { padding: 18px 14px; white-space: pre-line; line-height: 1.5; overflow-wrap: anywhere; }
 .mp-dialog-body select { display: block; margin-top: 12px; }
 .mp-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; padding: 0 12px 12px; }
 .micropub-window button:focus-visible, .micropub-window summary:focus-visible { outline: 1px dotted currentColor; outline-offset: -4px; }
-.micropub-window input:focus-visible, .micropub-window textarea:focus-visible, .micropub-window select:focus-visible { outline: 2px solid #000080; outline-offset: 1px; }
+.micropub-window input:focus-visible, .micropub-window textarea:focus-visible, .micropub-window select:focus-visible { outline: 2px solid var(--menu-blue); outline-offset: 1px; }
 .micropub-empty { padding: 6px; }
 @container (max-width: 760px) {
   .micropub-workspace { grid-template-columns: 115px minmax(0, 1fr); overflow: hidden; }

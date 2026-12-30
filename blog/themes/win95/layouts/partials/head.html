@@ -1,6 +1,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{ partial "route-meta.html" . }}
+{{ $display := resources.Get "js/win95/display-init.mjs" | js.Build (dict "targetPath" "js/display-init.js" "format" "iife" "target" "es2019" "minify" true) }}
+<script>{{ $display.Content | safeJS }}</script>
 <link rel="alternate" type="application/rss+xml" title="{{ site.Title }} RSS" href="{{ "rss.xml" | absURL }}">
 {{ if eq .Section "books" }}
 <link rel="alternate" type="application/rss+xml" title="Book reviews" href="{{ "books/rss.xml" | absURL }}">

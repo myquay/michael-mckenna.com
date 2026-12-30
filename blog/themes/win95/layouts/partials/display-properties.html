@@ -1,0 +1,41 @@
+<section class="setup-window display-properties" id="display-properties" data-modal-window="display" role="dialog" aria-modal="true" aria-labelledby="display-title">
+  <div class="setup-titlebar" data-modal-titlebar>
+    <span id="display-title">Display Properties</span>
+    <button class="setup-close" type="button" data-display-cancel aria-label="Close"></button>
+  </div>
+  <form>
+    <div class="date-time-tabs"><span class="date-time-tab">Appearance</span></div>
+    <div class="date-time-panel display-panel">
+      <div class="display-preview" aria-hidden="true">
+        <div class="sample-window sample-inactive"><b>Inactive Window</b></div>
+        <div class="sample-window sample-active">
+          <b>Active Window</b>
+          <div class="sample-menu">Normal <span>Selected</span></div>
+          <div class="sample-content">Window Text</div>
+        </div>
+        <div class="sample-window sample-message">
+          <b>Message Box</b>
+          <span>Message Text</span>
+          <span class="setup-button">OK</span>
+        </div>
+      </div>
+      <label class="display-scheme"><span>Colour scheme</span>
+        <select name="scheme"></select>
+      </label>
+      <fieldset class="display-colours">
+        <legend>Desktop colour</legend>
+        <div class="display-swatches"></div>
+        <label class="display-custom">Custom <input type="color" name="desktop" aria-label="Custom desktop colour"></label>
+      </fieldset>
+      <div class="display-reset">
+        <button class="setup-button" type="button" data-display-defaults>Restore Defaults</button>
+        <span role="status"></span>
+      </div>
+    </div>
+    <div class="run-dialog-buttons">
+      <button class="setup-button is-default" type="submit">OK</button>
+      <button class="setup-button" type="button" data-display-cancel>Cancel</button>
+      <button class="setup-button" type="button" data-display-apply disabled>Apply</button>
+    </div>
+  </form>
+</section>

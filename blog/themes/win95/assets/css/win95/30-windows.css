@@ -236,7 +236,7 @@
 }
 
 .document-header {
-  border-bottom: 1px solid #c0c0c0;
+  border-bottom: 1px solid var(--surface);
   margin-bottom: 22px;
   padding-bottom: 14px;
 }
@@ -477,7 +477,7 @@
 .activity-context {
   margin: 0 0 1rem;
   padding: 0.5rem 0.75rem;
-  border-left: 3px solid var(--win95-navy, #000080);
+  border-left: 3px solid var(--menu-blue);
   background: #fff;
 }
 

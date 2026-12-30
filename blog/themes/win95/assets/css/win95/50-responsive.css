@@ -187,7 +187,7 @@
   }
 
   [data-menu-parent] > .submenu,
-  #start-programs, #start-categories {
+  #start-programs, #start-categories, #start-settings {
     max-height: none;
     min-width: 0;
     overflow: visible;
@@ -568,4 +568,17 @@
   .setup-button-row {
     gap: 6px;
   }
+}
+
+@media (max-width: 700px), (max-height: 500px) and (max-width: 900px) {
+  .display-properties.setup-window {
+    max-height: none;
+    overflow: auto;
+  }
+  .display-properties form { max-width: 430px; margin: auto; }
+  .display-properties .display-panel { padding: 10px; }
+  .display-scheme select { font-size: 16px; height: 34px; }
+  .display-swatches button { width: 32px; height: 30px; }
+  .display-properties .setup-button { height: 32px; }
+  .display-properties .sample-message .setup-button { height: 23px; }
 }
