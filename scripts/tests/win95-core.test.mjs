@@ -7,6 +7,7 @@ import {
   allocateExplorerInstanceId,
   createExplorerSession,
   createExplorerTreeState,
+  folderView,
   isWindowContractCompatible,
   navigateExplorerSession,
   navigateExplorerWindow
@@ -335,4 +336,21 @@ test("mixed folders resize only adjacent columns", () => {
   assert.deepEqual(resizeExplorerColumns("name", widths, 80), { typeWidth: 72 });
   assert.deepEqual(resizeExplorerColumns("type", widths, -70), { typeWidth: 72, dateWidth: 158 });
   assert.deepEqual(resizeExplorerColumns("type", widths, 30), { typeWidth: 138, dateWidth: 92 });
+});
+
+test("Explorer views follow the folder while open instances retain their own choice", () => {
+  const preferences = { "my-computer": "small", "my-documents": "list", "explorer-blog": "icons" };
+  const session = { viewFolder: "explorer-blog", view: "details" };
+  assert.equal(folderView(session, "explorer-blog", preferences, "icons"), "details");
+  assert.equal(folderView(session, "my-computer", preferences, "details"), "small");
+  assert.equal(folderView(session, "my-documents", preferences, "details"), "list");
+  assert.equal(folderView(session, "explorer-books", preferences, "icons"), "icons");
+  assert.equal(folderView({}, "explorer-blog", preferences, "details"), "icons");
+});
+
+test("Explorer accepts legacy views and ignores invalid saved modes", () => {
+  for (const view of ["icons", "list", "details"]) {
+    assert.equal(folderView({ view }, "posts", undefined, "small"), view);
+  }
+  assert.equal(folderView({ view: "unknown" }, "posts", { posts: "bad" }, "details"), "details");
 });

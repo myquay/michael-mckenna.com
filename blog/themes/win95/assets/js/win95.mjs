@@ -14,6 +14,7 @@ import {
   allocateExplorerInstanceId,
   createExplorerSession,
   createExplorerTreeState,
+  folderView,
   isExplorerWindowId,
   isWindowContractCompatible,
   navigateExplorerSession,
@@ -69,6 +70,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     return {
       list,
+      scrollPositions: new Map(),
       windowEl,
       panes: windowEl?.querySelector(".explorer-panes"),
       paneResizer: windowEl?.querySelector("[data-explorer-pane-resizer]"),
@@ -183,6 +185,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       osState.windows = {};
     }
 
+    if (!osState.folderViews || typeof osState.folderViews !== "object" || Array.isArray(osState.folderViews)) {
+      osState.folderViews = {};
+    }
     if (!osState.explorers) {
       osState.explorers = {};
     }
@@ -1337,7 +1342,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
 
     if (isExplorerRoute) {
-      osState.explorers[instanceId] = navigateExplorerSession(osState.explorers[instanceId], routeUrl);
+      const defaultView = sourceWindow.querySelector("[data-explorer-list]")?.dataset.view;
+      osState.explorers[instanceId] = navigateExplorerSession(osState.explorers[instanceId] || { view: defaultView }, routeUrl);
     }
     osState.activeWindowId = instanceId;
     rememberTaskbarOrder(instanceId);
@@ -1433,7 +1439,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     return { x: nextX, y: nextY };
   };
 
-  function lineUpExplorerIcons(context, { save = false } = {}) {
+  function lineUpExplorerIcons(context, { save = false, items = context.fileItems, startY = 8 } = {}) {
     if (!context?.list || context.list.hasAttribute("data-book-list") || context.fileItems.length === 0) {
       return;
     }
@@ -1444,11 +1450,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     const gapX = 16;
     const gapY = 10;
     const startX = 8;
-    const startY = 8;
     const availableWidth = Math.max(iconWidth, context.list.clientWidth - startX * 2);
     const columns = Math.max(1, Math.floor((availableWidth + gapX) / (iconWidth + gapX)));
 
-    Array.from(context.list.querySelectorAll("[data-file-item]")).forEach((item, index) => {
+    items.forEach((item, index) => {
       const x = startX + (index % columns) * (iconWidth + gapX);
       const y = startY + Math.floor(index / columns) * (iconHeight + gapY);
       const next = setFileIconPosition(context, item, x, y);
@@ -1458,7 +1463,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       }
     });
 
-    const rows = Math.ceil(context.fileItems.length / columns);
+    const rows = Math.ceil(items.length / columns);
     context.list.style.setProperty("--icons-flow-height", `${startY + rows * (iconHeight + gapY) + 12}px`);
 
     if (save) {
@@ -1472,23 +1477,23 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
 
     const state = ensureExplorerState(context);
-    let hasSavedPosition = false;
-
-    context.fileItems.forEach((item) => {
+    const missing = [];
+    let maxBottom = 0;
+    for (const item of context.fileItems) {
       const saved = state.icons[item.dataset.fileId];
-
       if (saved) {
-        hasSavedPosition = true;
         setFileIconPosition(context, item, saved.x, saved.y);
+        maxBottom = Math.max(maxBottom, saved.y + item.offsetHeight);
+      } else {
+        missing.push(item);
       }
-    });
-
-    if (!hasSavedPosition) {
-      lineUpExplorerIcons(context, { save: true });
-      return;
     }
 
-    const maxBottom = context.fileItems.reduce((bottom, item) => Math.max(bottom, item.offsetTop + item.offsetHeight), 0);
+    // Newly published items must not overwrite manually positioned icons.
+    if (missing.length) {
+      lineUpExplorerIcons(context, { save: true, items: missing, startY: maxBottom + 8 });
+      return;
+    }
     context.list.style.setProperty("--icons-flow-height", `${maxBottom + 18}px`);
   };
 
@@ -1530,8 +1535,25 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
 
     const state = ensureExplorerState(context);
+    const { list, scrollPositions } = context;
+    const switching = list.dataset.view !== view && list.clientHeight > 0;
+    let anchor;
+    if (switching) {
+      const bounds = list.getBoundingClientRect();
+      const headerBottom = list.querySelector(".file-header")?.getBoundingClientRect().bottom || bounds.top;
+      const visible = item => {
+        const rect = item.getBoundingClientRect();
+        return rect.bottom > headerBottom && rect.top < bounds.bottom &&
+          rect.right > bounds.left && rect.left < bounds.right;
+      };
+      const selected = list.querySelector(".is-selected");
+      if (selected && visible(selected)) anchor = selected;
+      else if (!scrollPositions.has(view)) anchor = context.fileItems.find(visible);
+      scrollPositions.set(list.dataset.view, { left: list.scrollLeft, top: list.scrollTop });
+    }
     if (persist) {
       state.view = view;
+      osState.folderViews[state.viewFolder] = view;
     }
     context.list.dataset.view = view;
     syncBookViews(context, view);
@@ -1546,6 +1568,13 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     if (view === "icons") {
       applySavedExplorerIconPositions(context);
+    }
+
+    if (switching) {
+      const position = scrollPositions.get(view);
+      list.scrollLeft = position?.left || 0;
+      list.scrollTop = position?.top || 0;
+      anchor?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
 
     if (save) {
@@ -1847,6 +1876,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
 
     const state = ensureExplorerState(context);
+    // The two shell folders share "/" but have different content IDs.
+    const folder = context.windowEl.dataset.windowContentId || explorerId(context);
+    state.view = folderView(state, folder, osState.folderViews, context.list.dataset.view);
+    state.viewFolder = folder;
     const layout = state.layout && typeof state.layout === "object" ? state.layout : {};
     state.layout = layout;
 
@@ -1996,7 +2029,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       context.viewMenuButton?.addEventListener("click", (event) => {
         event.stopPropagation();
         toggleViewMenu(context);
-        if (event.detail === 0 && context.viewMenu.classList.contains("is-open")) {
+        if (context.viewMenu.classList.contains("is-open")) {
           context.viewMenu.querySelector('[aria-checked="true"]')?.focus();
         }
       });
