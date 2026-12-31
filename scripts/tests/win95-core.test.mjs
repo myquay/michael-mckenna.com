@@ -23,6 +23,7 @@ import {
 import {
   buildMonthCalendar,
   formatDialogTime,
+  getNewZealandZoneName,
   formatNewZealandTaskbarTime,
   getClockHandAngles,
   getMonthName,
@@ -269,7 +270,10 @@ test("New Zealand time is independent of the runtime timezone", () => {
     second: 9
   });
   assert.equal(formatNewZealandTaskbarTime(winter), "12:05 AM");
-  assert.equal(formatDialogTime(getNewZealandDateTime(winter)), "00:05:09");
+  assert.equal(formatDialogTime(getNewZealandDateTime(winter)), "12:05:09 AM");
+  assert.equal(formatDialogTime(getNewZealandDateTime(summer)), "11:05:09 PM");
+  assert.equal(getNewZealandZoneName(winter), "New Zealand Standard Time");
+  assert.equal(getNewZealandZoneName(summer), "New Zealand Daylight Time");
 });
 
 test("calendar helpers build a Sunday-first month and clock angles", () => {

@@ -1,25 +1,27 @@
 <section class="date-time-dialog" id="date-time-properties" data-modal-window="date-time-properties" role="dialog" aria-modal="true" aria-labelledby="date-time-title" aria-describedby="date-time-zone" hidden>
   <div class="setup-titlebar date-time-titlebar" data-modal-titlebar>
     <span id="date-time-title">Date/Time Properties</span>
+    <button class="date-time-help" type="button" aria-label="Help" aria-expanded="false" aria-controls="date-time-tip">?</button>
     <button class="setup-close date-time-title-button" type="button" data-date-time-close aria-label="Close"></button>
   </div>
 
   <div class="date-time-content">
     <div class="date-time-tabs" role="tablist" aria-label="Date and time settings">
-      <button class="date-time-tab is-active" type="button" role="tab" aria-selected="true" tabindex="-1">Date &amp; Time</button>
+      <button class="date-time-tab" type="button" role="tab" aria-selected="true" id="date-tab" aria-controls="date-panel">Date &amp; Time</button>
+      <button class="date-time-tab" type="button" role="tab" aria-selected="false" id="zone-tab" aria-controls="zone-panel" tabindex="-1">Time Zone</button>
     </div>
 
-    <div class="date-time-panel" role="tabpanel">
+    <div class="date-time-panel" role="tabpanel" id="date-panel" aria-labelledby="date-tab">
       <fieldset class="date-time-group date-time-date-group">
         <legend><u>D</u>ate</legend>
         <div class="date-time-date-fields" aria-label="Current New Zealand month and year">
           <div class="date-time-control date-time-month-control">
-            <input class="date-time-readout date-time-month" data-date-time-month aria-label="Month" disabled>
-            <span class="date-time-picker-arrow is-disabled" aria-hidden="true"></span>
+            <input class="date-time-readout date-time-month" data-date-time-month aria-label="Month" readonly tabindex="-1">
+            <span class="date-time-picker-arrow" aria-hidden="true"></span>
           </div>
           <div class="date-time-control date-time-year-control">
-            <input class="date-time-readout date-time-year" data-date-time-year aria-label="Year" disabled>
-            <span class="date-time-spinner is-disabled" aria-hidden="true"><i></i><i></i></span>
+            <input class="date-time-readout date-time-year" data-date-time-year aria-label="Year" readonly tabindex="-1">
+            <span class="date-time-spinner" aria-hidden="true"><i></i><i></i></span>
           </div>
         </div>
         <div class="date-time-calendar" aria-label="Current New Zealand calendar month">
@@ -32,36 +34,53 @@
 
       <fieldset class="date-time-group date-time-clock-group">
         <legend><u>T</u>ime</legend>
-        <svg class="date-time-clock" viewBox="0 0 200 200" aria-hidden="true">
-          <circle class="date-time-clock-face" cx="100" cy="100" r="78"></circle>
-          <circle class="date-time-clock-minute-ring" cx="100" cy="100" r="79" pathLength="60"></circle>
-          <g class="date-time-clock-major-ticks">
-            <line x1="100" y1="18" x2="100" y2="23"></line>
-            <line x1="100" y1="18" x2="100" y2="23" transform="rotate(30 100 100)"></line>
-            <line x1="100" y1="18" x2="100" y2="23" transform="rotate(60 100 100)"></line>
-            <line x1="100" y1="18" x2="100" y2="23" transform="rotate(90 100 100)"></line>
-            <line x1="100" y1="18" x2="100" y2="23" transform="rotate(120 100 100)"></line>
-            <line x1="100" y1="18" x2="100" y2="23" transform="rotate(150 100 100)"></line>
-            <line x1="100" y1="18" x2="100" y2="23" transform="rotate(180 100 100)"></line>
-            <line x1="100" y1="18" x2="100" y2="23" transform="rotate(210 100 100)"></line>
-            <line x1="100" y1="18" x2="100" y2="23" transform="rotate(240 100 100)"></line>
-            <line x1="100" y1="18" x2="100" y2="23" transform="rotate(270 100 100)"></line>
-            <line x1="100" y1="18" x2="100" y2="23" transform="rotate(300 100 100)"></line>
-            <line x1="100" y1="18" x2="100" y2="23" transform="rotate(330 100 100)"></line>
+        <svg class="date-time-clock" viewBox="-65 -65 130 130" shape-rendering="crispEdges" aria-hidden="true">
+          <defs>
+            <g id="minute-dot">
+              <path fill="#808080" d="M-1-1h2v2h-2z"/>
+              <path fill="#fff" d="M0 0h2v2H0z"/>
+            </g>
+            <g id="hour-dot">
+              <path fill="#fff" d="M-3-3h6v6h-6z"/>
+              <path fill="#008080" d="M-2-2h4v4h-4z"/>
+              <path fill="#004040" d="M2-3h1v6h-6V2h5z"/>
+            </g>
+          </defs>
+          {{/* Keep the embossed markers upright and on whole pixels. */}}
+          {{- range seq 0 59 }}
+            {{- $angle := mul . 0.10471975511965977 }}
+            <use href="#{{ if modBool . 5 }}hour{{ else }}minute{{ end }}-dot" x="{{ math.Round (mul 61 (math.Sin $angle)) }}" y="{{ math.Round (mul -61 (math.Cos $angle)) }}"/>
+          {{- end }}
+          <g data-clock-hour>
+            <path fill="#fff" d="M0-40L-6 0 0 12 6 0Z"/>
+            <path fill="#408080" d="M0-40L6 0 0 12Z"/>
+            <path fill="#008080" d="M0-36L-4 0 0 9 4 0Z"/>
           </g>
-          <line class="date-time-hour-hand" data-clock-hour x1="100" y1="108" x2="100" y2="62"></line>
-          <line class="date-time-minute-hand" data-clock-minute x1="100" y1="110" x2="100" y2="44"></line>
-          <line class="date-time-second-hand" data-clock-second x1="100" y1="112" x2="100" y2="39"></line>
-          <circle class="date-time-clock-pin" cx="100" cy="100" r="4"></circle>
+          <g data-clock-minute>
+            <path fill="#fff" d="M0-51L-4 0 0 13 4 0Z"/>
+            <path fill="#406060" d="M0-51L4 0 0 13Z"/>
+            <path fill="#008080" d="M0-46L-2 0 0 10 2 0Z"/>
+          </g>
+          <path data-clock-second stroke="#404040" d="M0 10V-53"/>
         </svg>
         <div class="date-time-time-field">
-          <input data-date-time-value aria-label="Time" value="00:00:00" disabled>
-          <span class="date-time-spinner is-disabled" aria-hidden="true"><i></i><i></i></span>
+          <input data-date-time-value aria-label="Time" value="00:00:00" readonly tabindex="-1">
+          <span class="date-time-spinner" aria-hidden="true"><i></i><i></i></span>
         </div>
       </fieldset>
+      <p class="date-time-zone" id="date-time-zone">Current time zone: &nbsp;<span data-zone-name>New Zealand</span></p>
     </div>
 
-    <p class="date-time-zone" id="date-time-zone" tabindex="-1">Current time zone: New Zealand Standard Time</p>
+    <div class="date-time-panel" role="tabpanel" id="zone-panel" aria-labelledby="zone-tab" hidden>
+      <div class="date-time-control">
+        <span class="date-time-readout">(GMT+12:00) Auckland, Wellington</span>
+        <span class="date-time-picker-arrow" aria-hidden="true"></span>
+      </div>
+      {{/* Pixel map derived from Natural Earth public-domain 1:50m land polygons. */}}
+      <div class="date-time-map" role="img" aria-label="World map highlighting New Zealand"></div>
+      <label><input type="checkbox" checked disabled> Automatically adjust clock for daylight saving changes</label>
+    </div>
+    <p id="date-time-tip" role="status" hidden>This clock shows the current time in New Zealand. It adjusts for daylight saving automatically. The date and time are read-only.</p>
 
     <div class="date-time-buttons">
       <button class="setup-button is-default" type="button" data-date-time-close data-date-time-default>OK</button>

@@ -35,6 +35,7 @@ import {
   formatNewZealandTaskbarTime,
   getClockHandAngles,
   getMonthName,
+  getNewZealandZoneName,
   getNewZealandDateTime
 } from "./win95/core/time.mjs";
 import { observeMicropubClients } from "./win95/micropub.mjs";
@@ -2647,9 +2648,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     if (trayTimeButton) trayTimeButton.dataset.tip = `${parts.day} ${monthName} ${parts.year}, New Zealand time`;
     trayTimeButton?.setAttribute("aria-label", `${taskbarTime}, ${parts.day} ${monthName} ${parts.year}, New Zealand time`);
 
-    if (!dateTimeDialog) {
-      return;
-    }
+    if (!dateTimeDialog || dateTimeDialog.hidden) return;
 
     const month = dateTimeDialog.querySelector("[data-date-time-month]");
     const year = dateTimeDialog.querySelector("[data-date-time-year]");
@@ -2660,11 +2659,42 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     if (year) year.value = String(parts.year);
     if (time) time.value = formatDialogTime(parts);
 
-    dateTimeDialog.querySelector("[data-clock-hour]")?.setAttribute("transform", `rotate(${angles.hour} 100 100)`);
-    dateTimeDialog.querySelector("[data-clock-minute]")?.setAttribute("transform", `rotate(${angles.minute} 100 100)`);
-    dateTimeDialog.querySelector("[data-clock-second]")?.setAttribute("transform", `rotate(${angles.second} 100 100)`);
+    dateTimeDialog.querySelector("[data-zone-name]").textContent = getNewZealandZoneName(now);
+    for (const [hand, angle] of Object.entries(angles)) {
+      // Keep the lit edge toward the upper left as the hands turn.
+      const flip = angle > 135 && angle < 315 ? " scale(-1 1)" : "";
+      dateTimeDialog.querySelector(`[data-clock-${hand}]`).setAttribute("transform", `rotate(${angle})${flip}`);
+    }
     renderDateTimeCalendar(parts);
   };
+
+  const dateTabs = [...(dateTimeDialog?.querySelectorAll('[role="tab"]') ?? [])];
+  const dateHelp = dateTimeDialog?.querySelector(".date-time-help");
+  const setDateHelp = (open) => {
+    dateHelp.setAttribute("aria-expanded", String(open));
+    document.getElementById("date-time-tip").hidden = !open;
+  };
+  const selectDateTab = (selected) => {
+    setDateHelp(false);
+    dateTabs.forEach((tab) => {
+      tab.setAttribute("aria-selected", String(tab === selected));
+      tab.tabIndex = tab === selected ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = tab !== selected;
+    });
+  };
+
+  dateHelp?.addEventListener("click", () => setDateHelp(dateHelp.getAttribute("aria-expanded") !== "true"));
+  dateHelp?.addEventListener("blur", () => setDateHelp(false));
+  dateTabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => selectDateTab(tab));
+    tab.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = dateTabs[event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - index];
+      selectDateTab(next);
+      next.focus();
+    });
+  });
 
   const openDateTimeProperties = () => {
     if (!dateTimeDialog) {
@@ -2677,6 +2707,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     if (!dateTimeDialog.classList.contains("is-open")) {
       dialogOpeners.set(dateTimeDialog, trayTimeButton);
+      selectDateTab(dateTabs[0]);
       dateTimeDialog.hidden = false;
       dateTimeDialog.classList.add("is-open");
       trayTimeButton?.setAttribute("aria-expanded", "true");
