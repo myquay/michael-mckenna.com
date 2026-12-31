@@ -10,6 +10,7 @@
         <span class="start-arrow" aria-hidden="true"></span>
       </button>
       <div class="submenu" id="start-programs">
+        <button type="button" class="submenu-item" data-launch-application data-shortcut-window-id="my-computer" data-shortcut-url="/" data-explorer-launch="explore"><img src="/images/win95-icons/w95_16.ico" alt="">Windows Explorer</button>
         {{ $browser := site.GetPage "/first-webpage" }}
         {{ $browserFile := partial "file-metadata.html" (dict "page" $browser) }}
         <a class="submenu-item" href="{{ $browser.RelPermalink }}" data-launch-application data-shortcut-window-id="{{ $browserFile.application }}" data-shortcut-url="{{ $browser.RelPermalink }}" data-shortcut-restore="previous"><img src="{{ $browserFile.icon }}" alt="">The Internet</a>

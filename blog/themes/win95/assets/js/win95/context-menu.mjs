@@ -19,6 +19,11 @@ export function itemMenu(item, { openWindow, copyText }) {
   const commands = [{ label: "Open", primary: true, run: () => item.click() }];
   if (id && (isExplorerWindowId(id) || (id.startsWith("document-") && item.dataset.openWindowKind !== "modal"))) {
     const path = item.dataset.openUrl || item.dataset.shortcutUrl;
+    if (isExplorerWindowId(id)) {
+      // Explicit Open from the tree leaves the two-pane browser in place.
+      if (item.closest?.('[data-explorer-mode="explore"]')) commands[0].run = () => openWindow(path, id);
+      commands.push({ label: "Explore", key: "e", run: () => openWindow(path, id, "explore") });
+    }
     commands.push({ label: "Open in New Window", key: "n", run: () => openWindow(path, id) });
   }
   if (item.href && !(item.pathname === "/" && id)) {

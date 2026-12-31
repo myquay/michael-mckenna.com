@@ -35,8 +35,26 @@ test("Open, Open in New Window and Copy Link use the clicked file and its public
 test("shell drives and modal applications only offer supported actions", () => {
   const labels = (dataset, pathname) => itemMenu({ dataset: { name: "Item", ...dataset },
     pathname, href: pathname }, {})?.commands.filter(Boolean).map(command => command.label);
-  assert.deepEqual(labels({ openWindowId: "my-documents", openUrl: "/" }, "/"), ["Open", "Open in New Window"]);
+  assert.deepEqual(labels({ openWindowId: "my-documents", openUrl: "/" }, "/"), ["Open", "Explore", "Open in New Window"]);
   assert.deepEqual(labels({ driveAlert: "floppy-a" }), ["Open"]);
   assert.deepEqual(labels({ openWindowId: "document-1", openWindowKind: "modal" }, "/modal/"), ["Open", "Copy Link"]);
   assert.equal(labels({}), undefined);
+});
+
+test("folder commands distinguish navigating, exploring and opening another window", () => {
+  const calls = [];
+  const folder = {
+    href: "https://example.org/blog/",
+    dataset: { name: "Posts", openWindowId: "explorer-blog", openUrl: "/blog/" },
+    click: () => calls.push("navigate")
+  };
+  const actions = () => itemMenu(folder, { openWindow: (...args) => calls.push(args) }).commands;
+  const [open, explore, copy] = actions();
+  open.run();
+  explore.run();
+  copy.run();
+  folder.closest = () => true;
+  actions()[0].run();
+  assert.deepEqual(calls, ["navigate", ["/blog/", "explorer-blog", "explore"],
+    ["/blog/", "explorer-blog"], ["/blog/", "explorer-blog"]]);
 });

@@ -15,6 +15,7 @@ import {
   createExplorerSession,
   createExplorerTreeState,
   folderView,
+  explorerMode,
   isExplorerWindowId,
   isWindowContractCompatible,
   navigateExplorerSession,
@@ -510,6 +511,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         michael95WindowRoute: true,
         windowId: owner?.id || null,
         contentWindowId: owner?.contentWindowId || null,
+        explorerMode: owner && isExplorerWindowId(owner.id) ? explorerMode(owner) : null,
         presentation: owner?.state || null,
         modalWindowId: directModalIsActive ? directModal.id : null
       }
@@ -526,7 +528,11 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     start?.visit(target);
     applyRouteMetadata(target);
-    if (target === current) {
+    // My Computer and its drive both use "/" but are distinct destinations.
+    const previous = window.history.state;
+    const changedFolder = state.explorerMode && (previous?.contentWindowId !== state.contentWindowId
+      || previous?.windowId !== state.windowId);
+    if (target === current && !(mode === "push" && changedFolder)) {
       window.history.replaceState(state, "");
       return;
     }
@@ -554,6 +560,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       z: nextWindowZ()
     };
 
+    if (isExplorerWindowId(app.id)) {
+      const item = osState.windows[app.id];
+      item.explorerMode = explorerMode(item, window.history.state);
+    }
     rememberTaskbarOrder(app.id);
     focusWindowState(app.id, { save: false });
     saveOsState();
@@ -761,6 +771,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     overlayRouteOwnerId = null;
     osState.activeWindowId = owner?.id || null;
     if (owner) {
+      if (isExplorerWindowId(owner.id)) owner.explorerMode = explorerMode(owner, historyState);
       owner.state = routePresentation(owner, historyState);
       owner.z = nextWindowZ();
     }
@@ -1067,6 +1078,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     existing.dataset.windowContractVersion = sourceWindow.dataset.windowContractVersion;
 
     if (sourceTitle && existingTitle) {
+      existingTitle.dataset.exploreTitle = sourceTitle.textContent;
       existingTitle.textContent = sourceTitle.textContent;
     }
 
@@ -1078,6 +1090,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       existingStatus.replaceChildren(...Array.from(sourceStatus.childNodes).map((node) => document.importNode(node, true)));
     }
 
+    existing.removeAttribute("data-compact-tree");
     existingContents.replaceWith(importedContents);
     Object.assign(context, createExplorerContext(importedContents.querySelector("[data-explorer-list]"), existing));
     syncExplorerTreeLocation(context, item.url, item.contentWindowId || item.id);
@@ -1180,7 +1193,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     window.location.assign(item.url);
   };
 
-  const activateWindow = (appId, { requestedState, historyMode = "push", directModal = false } = {}) => {
+  const activateWindow = (appId, { requestedState, historyMode = "push", directModal = false, folderMode } = {}) => {
     const launcher = document.activeElement;
     const activationId = Symbol(appId);
     latestWindowActivations.set(appId, activationId);
@@ -1191,6 +1204,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         return null;
       }
 
+      if (folderMode && isExplorerWindowId(appId)) proposed.explorerMode = folderMode;
       const priorOwnerId = resolveRouteOwner()?.id || null;
       const opening = !osState.windows[appId];
       const restoring = osState.windows[appId]?.state === "minimized" ? taskbarBounds(appId) : null;
@@ -1342,6 +1356,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
 
     if (isExplorerRoute) {
+      const item = osState.windows[instanceId];
+      item.explorerMode = explorerMode(item, historyState);
       const defaultView = sourceWindow.querySelector("[data-explorer-list]")?.dataset.view;
       osState.explorers[instanceId] = navigateExplorerSession(osState.explorers[instanceId] || { view: defaultView }, routeUrl);
     }
@@ -1381,7 +1397,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         button.setAttribute("aria-pressed", String(osState.activeWindowId === item.id && item.state !== "minimized"));
         icon.src = item.icon || applications[item.id]?.icon || "/images/win95-icons/w95_16.ico";
         icon.alt = "";
-        label.textContent = item.title || applications[item.id]?.title || item.id;
+        const title = item.title || applications[item.id]?.title || item.id;
+        label.textContent = isExplorerWindowId(item.id) && explorerMode(item) === "explore" ? "Exploring - " + title : title;
 
         button.append(icon, label);
         button.addEventListener("click", () => {
@@ -1701,8 +1718,11 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     closeStartMenu();
     closeViewMenu();
 
-    if (sourceWindowId === targetWindowId && normalizePath(sourceWindow.url) === normalizePath(destination.pathname)) {
-      focusWindowState(targetWindowId);
+    if (sourceWindow.contentWindowId === targetWindowId && normalizePath(sourceWindow.url) === normalizePath(destination.pathname)) {
+      latestExplorerNavigations.delete(sourceWindowId);
+      context.windowEl.removeAttribute("data-compact-tree");
+      focusWindowState(sourceWindowId);
+      focusActiveContent({ restore: false });
       return true;
     }
 
@@ -2183,6 +2203,17 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       Object.assign(item, bounds);
       const isCompactBackground = compact && osState.activeWindowId !== appId;
       appWindow.hidden = item.state === "minimized" || isCompactBackground;
+      if (appWindow.classList.contains("explorer-window")) {
+        const mode = explorerMode(item);
+        appWindow.dataset.explorerMode = mode;
+        const title = appWindow.querySelector(".window-title span");
+        title.dataset.exploreTitle ??= title.textContent;
+        const text = mode === "open" ? item.title : title.dataset.exploreTitle;
+        if (title.textContent !== text) title.textContent = text;
+        if (!compact) appWindow.removeAttribute("data-compact-tree");
+        const treeVisible = compact ? appWindow.hasAttribute("data-compact-tree") : mode === "explore";
+        appWindow.querySelector("[data-folders-toggle]")?.setAttribute("aria-pressed", String(treeVisible));
+      }
       appWindow.classList.toggle("is-normal", item.state === "normal");
       appWindow.classList.toggle("is-maximized", item.state === "maximized");
       appWindow.classList.toggle("is-minimized", item.state === "minimized");
@@ -2997,14 +3028,15 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   const openApplicationShortcut = (shortcut) => openApplication(
     shortcut.dataset.shortcutUrl || desktopUrl,
     shortcut.dataset.shortcutWindowId,
-    { restorePrevious: shortcut.dataset.shortcutRestore === "previous",
+    { folderMode: shortcut.dataset.explorerLaunch,
+      restorePrevious: shortcut.dataset.shortcutRestore === "previous",
       launcher: shortcut.matches(".desktop-shortcut") ? shortcut : startButton }
   );
 
   // Find results carry canonical paths. Resolve the application from the
   // same window fragment used by a desktop shortcut.
   const openApplication = async (url, targetWindowId, {
-    restorePrevious = true, newWindow = false, launcher = startButton
+    restorePrevious = true, newWindow = false, launcher = startButton, folderMode = "open"
   } = {}) => {
     const done = beginBusy(launcher, "Opening " + (launcher?.querySelector(".shortcut-label")?.textContent || applications[targetWindowId]?.title || url) + "…");
     try {
@@ -3039,7 +3071,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         ? restorePrevious && current.previousState === "maximized" ? "maximized" : "normal"
         : current?.state || "normal";
 
-      await activateWindow(windowId, { requestedState });
+      await activateWindow(windowId, { requestedState, folderMode });
     } catch {
       window.location.assign(url);
     } finally {
@@ -3170,9 +3202,23 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       const titlebar = appWindow.querySelector(".window-titlebar");
       const bar = appWindow.querySelector(".window-menu");
       if (appWindow.matches(".explorer-window")) {
+        bar?.querySelector("[data-folders-toggle]")?.addEventListener("click", () => {
+          const item = osState.windows[appId];
+          if (isCompactMode()) {
+            appWindow.toggleAttribute("data-compact-tree");
+          } else {
+            item.explorerMode = explorerMode(item) === "open" ? "explore" : "open";
+            saveOsState();
+            syncUrlToWindowStack();
+          }
+          applyWindowState();
+          const visibleTree = appWindow.querySelector('.tree-link[tabindex="0"]');
+          if (visibleTree?.getClientRects().length) visibleTree.focus();
+          else focusActiveContent({ restore: false });
+        });
         bar?.addEventListener("keydown", event => {
           if (event.altKey || event.metaKey || event.ctrlKey || event.target.closest('[role="menu"]')) return;
-          const buttons = Array.from(bar.querySelectorAll("[data-explorer-menu], [data-view-menu-button]:enabled"));
+          const buttons = Array.from(bar.querySelectorAll("[data-explorer-menu], [data-view-menu-button]:enabled, [data-folders-toggle]"));
           const match = buttons.find(button => button.querySelector("u")?.textContent.toLowerCase() === event.key.toLowerCase());
           if (match || event.key === "ArrowDown") {
             event.preventDefault();
@@ -3588,9 +3634,12 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   };
 
   const fileCommands = item => itemMenu(item, {
-    openWindow: (path, id) => openApplication(path, id, {
-      newWindow: true, launcher: item.closest("[data-window-id]") || item
-    }),
+    openWindow: (path, id, folderMode) => {
+      closeStartMenu();
+      return openApplication(path, id, {
+        newWindow: true, folderMode, launcher: item.closest("[data-window-id]") || item
+      });
+    },
     copyText
   });
 
@@ -3600,7 +3649,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     const actions = selected ? fileCommands(selected)?.commands : [];
     const action = label => actions?.find(entry => entry?.label === label) || { label, disabled: true };
     const menus = {
-      file: [action("Open"), action("Open in New Window"), null,
+      file: [action("Open"), action("Explore"), action("Open in New Window"), null,
         { label: "Close", run: () => closeApplication(root.dataset.windowId) }],
       edit: [action("Copy Link")],
       help: [{ label: "Keyboard Shortcuts...", run: () => document.getElementById("keyboard-help").showModal() }]
@@ -3620,7 +3669,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       if (!item) return null;
       return { item: icon, label: item.title, commands: systemCommands(item, isCompactMode(), command => windowCommand(id, command)) };
     }
-    const item = target.closest(".desktop-shortcut, [data-file-item], .tree-link");
+    const item = target.closest('.desktop-shortcut, [data-file-item], .tree-link, .submenu-item[data-open-kind="folder"]');
     if (item) return fileCommands(item);
     if (target === desktop) {
       const commands = [];

@@ -12,6 +12,7 @@
     <button type="button" data-explorer-menu="edit" aria-haspopup="menu" aria-expanded="false"><u>E</u>dit</button>
     {{ partial "view-menu.html" (dict "id" .viewMenuId) }}
     <button type="button" data-explorer-menu="help" aria-haspopup="menu" aria-expanded="false"><u>H</u>elp</button>
+    <button type="button" data-folders-toggle aria-pressed="false" title="Show or hide the folder tree">F<u>o</u>lders</button>
   {{ else }}
     <button type="button" disabled>File</button>
     <button type="button" disabled>Edit</button>
