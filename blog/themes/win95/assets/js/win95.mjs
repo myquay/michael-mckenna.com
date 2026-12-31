@@ -9,7 +9,7 @@ import { bindFind } from "./win95/find.mjs";
 import { bindIconNavigation, containDialogTab, moveMenuFocus, navigationTarget, setTabStop, tabStops } from "./win95/core/keyboard.mjs";
 import { bindBookViews, showBookPreview, syncBookViews } from "./win95/books.mjs";
 import { bindSelectableItem, selectExclusive } from "./win95/core/selection.mjs";
-import { arrangeWindows, placeWindow, clamp, constrainWindowBounds, resizeExplorerColumns } from "./win95/core/geometry.mjs";
+import { arrangeWindows, placeWindow, placeShortcut, clamp, constrainWindowBounds, resizeExplorerColumns } from "./win95/core/geometry.mjs";
 import {
   allocateExplorerInstanceId,
   createExplorerSession,
@@ -2254,18 +2254,44 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     renderTaskbar();
   }
 
-  const setShortcutPosition = (shortcut, x, y) => {
-    const maxX = Math.max(0, window.innerWidth - shortcut.offsetWidth - 6);
-    const maxY = Math.max(0, window.innerHeight - taskbarHeight() - shortcut.offsetHeight - 6);
-    const nextX = Math.round(clamp(x, 0, maxX));
-    const nextY = Math.round(clamp(y, 0, maxY));
-    shortcut.style.setProperty("--x", `${nextX}px`);
-    shortcut.style.setProperty("--y", `${nextY}px`);
-    return { x: nextX, y: nextY };
+  const shortcutBounds = item => ({
+    x: item.offsetLeft, y: item.offsetTop, width: item.offsetWidth, height: item.offsetHeight
+  });
+
+  const showShortcut = (item, point) => {
+    item.style.setProperty("--x", point.x + "px");
+    item.style.setProperty("--y", point.y + "px");
   };
 
-  const saveShortcutPositions = () => {
+  // Clamping for a smaller screen must never replace the saved desktop layout.
+  const layoutShortcuts = () => {
+    if (isCompactMode()) return;
+    const viewport = viewportBounds();
+    const occupied = [];
+    for (const item of shortcuts) {
+      const saved = osState.shortcuts[item.dataset.shortcutId];
+      const bounds = {
+        width: item.offsetWidth, height: item.offsetHeight,
+        x: Number.isFinite(saved?.x) ? saved.x : Number(item.dataset.defaultX),
+        y: Number.isFinite(saved?.y) ? saved.y : Number(item.dataset.defaultY)
+      };
+      const point = placeShortcut(bounds, occupied, viewport);
+      occupied.push({ ...bounds, ...point });
+      showShortcut(item, point);
+    }
+  };
+
+  const commitShortcut = (item, bounds) => {
+    const others = shortcuts.filter(other => other !== item).map(shortcutBounds);
+    const point = placeShortcut(bounds, others, viewportBounds());
+    showShortcut(item, point);
+    osState.shortcuts[item.dataset.shortcutId] = point;
     saveOsState();
+  };
+
+  const moveShortcutByKeyboard = item => {
+    keyboardBounds(item, "Move", shortcutBounds(item), {}, viewportBounds(),
+      bounds => commitShortcut(item, bounds), bounds => showShortcut(item, bounds));
   };
 
   const selectShortcut = (shortcut) => {
@@ -2735,25 +2761,22 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     activeDrag.moved = true;
     activeDrag.shortcut.classList.add("is-dragging");
-    setShortcutPosition(activeDrag.shortcut, activeDrag.startX + deltaX, activeDrag.startY + deltaY);
+    const { shortcut, initial } = activeDrag;
+    showShortcut(shortcut, placeShortcut({
+      ...initial, x: initial.x + deltaX, y: initial.y + deltaY
+    }, [], viewportBounds()));
   };
 
-  function finishActiveDrag() {
-    if (!activeDrag) {
-      return;
-    }
-
-    const { shortcut, id } = activeDrag;
-    shortcut.classList.remove("is-dragging");
-    const next = setShortcutPosition(shortcut, shortcut.offsetLeft, shortcut.offsetTop);
-
-    if (activeDrag.moved) {
-      shortcut.dataset.wasDragged = "true";
-      osState.shortcuts[id] = next;
-      saveShortcutPositions();
-    }
-
+  function finishActiveDrag(commit = false) {
+    if (!activeDrag) return;
+    const { shortcut, pointerId, moved, initial } = activeDrag;
     activeDrag = null;
+    shortcut.classList.remove("is-dragging");
+    if (shortcut.hasPointerCapture(pointerId)) shortcut.releasePointerCapture(pointerId);
+    if (!moved) return;
+    shortcut.dataset.wasDragged = "true";
+    if (commit) commitShortcut(shortcut, shortcutBounds(shortcut));
+    else showShortcut(shortcut, initial);
   }
 
   const moveActiveFileDrag = (clientX, clientY) => {
@@ -3126,6 +3149,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   };
 
   const bindShortcuts = () => {
+    layoutShortcuts();
     if (shortcuts.length && !shortcuts[0].dataset.shortcutBound) bindIconNavigation(shortcuts, selectShortcut);
     shortcuts.forEach((shortcut) => {
       if (shortcut.dataset.shortcutBound === "true") {
@@ -3135,52 +3159,32 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       shortcut.dataset.shortcutBound = "true";
       shortcut.inert = desktop.classList.contains("has-maximized-window");
       const id = shortcut.dataset.shortcutId;
-      const saved = osState.shortcuts[id];
-      const defaultX = Number(shortcut.dataset.defaultX || 0);
-      const defaultY = Number(shortcut.dataset.defaultY || 0);
 
-      setShortcutPosition(shortcut, saved?.x ?? defaultX, saved?.y ?? defaultY);
-
-      shortcut.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0) {
-          return;
-        }
-
+      shortcut.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || !event.isPrimary || activeDrag) return;
+        shortcut.dataset.wasDragged = "false";
         closeStartMenu();
         selectShortcut(shortcut);
-
-        if (isCompactMode()) {
-          return;
-        }
-
+        if (isCompactMode() || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         shortcut.setPointerCapture(event.pointerId);
         activeDrag = {
-          shortcut,
-          id,
-          pointerId: event.pointerId,
-          startPointerX: event.clientX,
-          startPointerY: event.clientY,
-          startX: shortcut.offsetLeft,
-          startY: shortcut.offsetTop,
-          moved: false
+          shortcut, pointerId: event.pointerId,
+          startPointerX: event.clientX, startPointerY: event.clientY,
+          initial: shortcutBounds(shortcut), moved: false
         };
       });
 
-      shortcut.addEventListener("pointermove", (event) => {
-        if (!activeDrag || activeDrag.shortcut !== shortcut) {
-          return;
-        }
-
-        moveActiveDrag(event.clientX, event.clientY);
+      shortcut.addEventListener("pointermove", event => {
+        if (activeDrag?.pointerId === event.pointerId) moveActiveDrag(event.clientX, event.clientY);
       });
-
-      shortcut.addEventListener("pointerup", () => {
-        if (!activeDrag || activeDrag.shortcut !== shortcut) {
-          return;
-        }
-
-        finishActiveDrag();
+      shortcut.addEventListener("pointerup", event => {
+        if (activeDrag?.pointerId === event.pointerId) finishActiveDrag(true);
       });
+      for (const name of ["pointercancel", "lostpointercapture"]) {
+        shortcut.addEventListener(name, event => {
+          if (activeDrag?.pointerId === event.pointerId) finishActiveDrag();
+        });
+      }
 
       bindSelectableItem(shortcut, {
         select: () => selectShortcut(shortcut),
@@ -3572,9 +3576,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       const point = reset
         ? { x: Number(item.dataset.defaultX), y: Number(item.dataset.defaultY) }
         : desktopGrid(index, viewportBounds().height, rowHeight);
-      osState.shortcuts[item.dataset.shortcutId] = setShortcutPosition(item, point.x, point.y);
+      osState.shortcuts[item.dataset.shortcutId] = point;
     });
-    saveShortcutPositions();
+    layoutShortcuts();
+    saveOsState();
   };
 
   const refreshDesktop = async () => {
@@ -3674,7 +3679,13 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       return { item: icon, label: item.title, commands: systemCommands(item, isCompactMode(), command => windowCommand(id, command)) };
     }
     const item = target.closest('.desktop-shortcut, [data-file-item], .tree-link, .submenu-item[data-open-kind="folder"]');
-    if (item) return fileCommands(item);
+    if (item) {
+      const menu = fileCommands(item);
+      if (menu && item.matches(".desktop-shortcut") && !isCompactMode()) {
+        menu.commands.push(null, { label: "Move", run: () => moveShortcutByKeyboard(item) });
+      }
+      return menu;
+    }
     if (target === desktop) {
       const commands = [];
       if (!isCompactMode()) {
@@ -3763,7 +3774,6 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   });
 
   document.addEventListener("mousemove", (event) => {
-    moveActiveDrag(event.clientX, event.clientY);
     moveActiveFileDrag(event.clientX, event.clientY);
     moveActiveWindowDrag(event.clientX, event.clientY);
     moveActiveWindowResize(event.clientX, event.clientY);
@@ -3771,7 +3781,6 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   });
 
   document.addEventListener("mouseup", () => {
-    finishActiveDrag();
     finishActiveFileDrag();
     finishActiveWindowDrag();
     finishActiveWindowResize();
@@ -3813,6 +3822,11 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.isComposing || event.target.closest("dialog[open]")) return;
+    if (activeDrag && event.key === "Escape") {
+      event.preventDefault();
+      finishActiveDrag();
+      return;
+    }
     const reading = desktop?.querySelector(".is-reading");
     if (reading) {
       if (event.key === "Escape") {
@@ -3903,11 +3917,12 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     });
   });
 
+  window.addEventListener("blur", () => finishActiveDrag());
   window.addEventListener("resize", () => {
+    finishActiveDrag();
     closeArrangeMenu();
     closeStartMenu();
     if (isCompactMode()) {
-      finishActiveDrag();
       finishActiveFileDrag();
       finishActiveWindowDrag();
       finishActiveWindowResize();
@@ -3917,14 +3932,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       return;
     }
 
-    shortcuts.forEach((shortcut) => {
-      const id = shortcut.dataset.shortcutId;
-      const next = setShortcutPosition(shortcut, shortcut.offsetLeft, shortcut.offsetTop);
-
-      if (osState.shortcuts[id]) {
-        osState.shortcuts[id] = next;
-      }
-    });
+    layoutShortcuts();
     Object.keys(osState.windows).forEach((appId) => {
       osState.windows[appId] = {
         ...osState.windows[appId],
@@ -3939,7 +3947,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         item.position = clampModalPosition(modal, item.position.x, item.position.y);
       }
     });
-    saveShortcutPositions();
+    saveOsState();
     applyWindowState();
     applyModalState();
 

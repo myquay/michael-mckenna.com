@@ -1,3 +1,5 @@
+import { capturePosition, restorePosition, readingPositions } from "./core/reading-positions.mjs";
+
 const key = "michael95.readingSize";
 const sizes = [80, 90, 100, 110, 125, 150, 175, 200];
 
@@ -14,23 +16,35 @@ export function readingProgress(top, height, visible) {
   return Math.max(0, Math.min(99, Math.round(100 * top / distance)));
 }
 
-// Capture the first visible block, including a fractional offset into long
-// paragraphs and code listings. Its line wrapping may change during reflow.
+const positions = readingPositions(() => localStorage);
+const pending = new Map();
+let saveTimer;
+
+function flushPositions() {
+  clearTimeout(saveTimer);
+  for (const [path, point] of pending) positions.save(path, point);
+  pending.clear();
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", flushPositions);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) flushPositions();
+  });
+}
+
 function rememberPlace(content) {
-  if (!content.scrollTop || !content.clientHeight) return () => {};
-  if (content.scrollTop + content.clientHeight >= content.scrollHeight - 1) {
-    return () => { content.scrollTop = content.scrollHeight; };
-  }
-  const top = content.getBoundingClientRect().top;
-  const block = Array.from(content.querySelectorAll(".document-header, .document-body > *"))
-    .find(node => node.getBoundingClientRect().bottom > top);
-  if (!block) return () => {};
-  const box = block.getBoundingClientRect();
-  const offset = (top - box.top) / (box.height || 1);
-  return () => {
-    const next = block.getBoundingClientRect();
-    content.scrollTop += next.top - content.getBoundingClientRect().top + next.height * offset;
-  };
+  const point = capturePosition(content);
+  return () => { if (point) restorePosition(content, point); };
+}
+
+function startFromTop(root) {
+  const path = root.dataset.windowUrl;
+  pending.delete(path);
+  positions.save(path, null);
+  const content = root.querySelector(".document-content");
+  content.scrollTop = 0;
+  content.focus({ preventScroll: true });
 }
 
 function setFocus(root, enabled) {
@@ -112,7 +126,8 @@ export function readerMenu(button, copyText) {
       null, tool("Find Articles...", "find")
     ],
     view: [toggle("Toolbar", "tools"), toggle("Ruler", "ruler"), toggle("Status Bar", "status"),
-      null, tool("Focus", "focus")],
+      null, tool("Focus", "focus"),
+      { label: "Start from Top", key: "p", run: () => startFromTop(root) }],
     format: [...fonts, null, tool("Increase Text Size", "larger"), tool("Decrease Text Size", "smaller"),
       tool("Reset Text Size", "reset")],
     help: [{ label: "Keyboard Shortcuts...", run: () => document.getElementById("keyboard-help").showModal() }]
@@ -132,8 +147,34 @@ export function bindReader(root, { copyText, openFind, announce }) {
     label.textContent = percent + "%";
   };
   updateSize(root);
-  content.addEventListener("scroll", updateProgress, { passive: true });
-  const observer = new ResizeObserver(updateProgress);
+  const path = root.dataset.windowUrl;
+  const print = window.matchMedia("print");
+  let resume = !(location.hash && location.pathname === path);
+  let restoredTop = null;
+  content.addEventListener("scroll", () => {
+    updateProgress();
+    if (print.matches || !content.clientHeight || content.scrollHeight <= content.clientHeight) return;
+    if (content.scrollTop === restoredTop) return;
+    resume = false;
+    restoredTop = null;
+    pending.set(path, capturePosition(content));
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushPositions, 250);
+  }, { passive: true });
+  // Newly hydrated windows can be hidden until the shell has applied bounds.
+  const observer = new ResizeObserver(() => {
+    if (print.matches || !content.clientHeight) return;
+    if (resume && content.scrollHeight > content.clientHeight) {
+      resume = false;
+      const point = pending.has(path) ? pending.get(path) : positions.get(path);
+      if (point) {
+        restorePosition(content, point);
+        restoredTop = content.scrollTop;
+        if (root.classList.contains("is-active")) announce("Reading position restored. View → Start from Top to reset.");
+      }
+    }
+    updateProgress();
+  });
   observer.observe(content);
   observer.observe(content.querySelector(".document-body"));
   observer.observe(content.querySelector(".document-header"));
