@@ -32,7 +32,7 @@
 [data-reader] .window-menu button:focus-visible { outline: 1px dotted; outline-offset: -3px; }
 
 @media (pointer: fine) and (forced-colors: none) {
-  .find-panel select, .display-scheme select {
+  .find-panel select, .display-scheme select, .reader-tools select {
     appearance: none;
     padding-right: 24px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5'%3E%3Cpath d='M0 0h9L4.5 5z'/%3E%3C/svg%3E"),

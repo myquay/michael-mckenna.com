@@ -1,7 +1,7 @@
 import { bindSound, windowMotion } from "./win95/effects.mjs";
 import { beginBusy, finishBusy } from "./win95/busy.mjs";
 import { systemCommands, keyboardBounds } from "./win95/window-commands.mjs";
-import { bindReader, exitFocus } from "./win95/reading.mjs";
+import { bindReader, exitFocus, readerMenu } from "./win95/reading.mjs";
 import { bindDisplay } from "./win95/display.mjs";
 import { bindContextMenu, desktopGrid, itemMenu } from "./win95/context-menu.mjs";
 import { bindStart } from "./win95/start.mjs";
@@ -3216,9 +3216,11 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
           if (visibleTree?.getClientRects().length) visibleTree.focus();
           else focusActiveContent({ restore: false });
         });
+      }
+      if (appWindow.matches(".explorer-window, [data-reader]")) {
         bar?.addEventListener("keydown", event => {
           if (event.altKey || event.metaKey || event.ctrlKey || event.target.closest('[role="menu"]')) return;
-          const buttons = Array.from(bar.querySelectorAll("[data-explorer-menu], [data-view-menu-button]:enabled, [data-folders-toggle]"));
+          const buttons = Array.from(bar.querySelectorAll("[data-reader-menu], [data-explorer-menu], [data-view-menu-button]:enabled, [data-folders-toggle]"));
           const match = buttons.find(button => button.querySelector("u")?.textContent.toLowerCase() === event.key.toLowerCase());
           if (match || event.key === "ArrowDown") {
             event.preventDefault();
@@ -3232,7 +3234,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       }
 
       addWindowResizeHandles(appWindow, appId);
-      if (appWindow.hasAttribute("data-reader")) bindReader(appWindow);
+      if (appWindow.hasAttribute("data-reader")) bindReader(appWindow, { copyText, openFind, announce });
 
       const activateWindow = () => {
         const item = osState.windows[appId];
@@ -3659,6 +3661,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
   const contextCommands = target => {
     if (target.closest("input, textarea, [contenteditable=true], .document-content, [data-window-action]")) return null;
+    const readerButton = target.closest("[data-reader-menu]");
+    if (readerButton) return readerMenu(readerButton, copyText);
     const menuButton = target.closest("[data-explorer-menu]");
     if (menuButton) return explorerMenu(menuButton);
     const task = target.closest("[data-taskbar-app]");
@@ -3695,7 +3699,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     return { label: "Folder", commands };
   };
 
-  bindContextMenu({ commandsFor: contextCommands, viewport: viewportBounds });
+  const announce = bindContextMenu({ commandsFor: contextCommands, viewport: viewportBounds });
 
   const start = startMenu && bindStart(startMenu, {
     compact: isCompactMode,
@@ -3814,7 +3818,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       if (event.key === "Escape") {
         event.preventDefault();
         exitFocus(reading);
-        reading.querySelector('[data-reading="focus"]').focus({ preventScroll: true });
+        const target = reading.classList.contains("hide-tools") ? "[data-reader-menu=view]" : "[data-reading=focus]";
+        reading.querySelector(target).focus({ preventScroll: true });
       }
       return;
     }
