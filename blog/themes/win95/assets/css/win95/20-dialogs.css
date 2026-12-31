@@ -306,7 +306,7 @@
   position: fixed;
   top: calc(50% - 18px);
   transform: translate(-50%, -50%);
-  width: 640px;
+  width: 404px;
   z-index: 18;
 }
 
@@ -318,12 +318,51 @@
   transform: none;
 }
 
+.date-time-titlebar {
+  min-height: 18px;
+  padding-left: 2px;
+}
+
+.date-time-titlebar span {
+  text-shadow: 0.5px 0 currentColor;
+  letter-spacing: 0.4px;
+}
+
+.date-time-help {
+  background: var(--surface);
+  border: 0;
+  box-shadow: var(--bevel-raised);
+  color: #000;
+  font: bold 12px Arial, sans-serif;
+  height: var(--ui-control-button-height);
+  margin: 0 2px 0 auto;
+  padding: 0;
+  width: var(--ui-control-width);
+}
+
+.date-time-help:active {
+  box-shadow: var(--bevel-sunken);
+}
+
+#date-time-tip {
+  background: var(--color-tooltip);
+  border: 1px solid #000;
+  box-shadow: 2px 2px #808080;
+  margin: 0;
+  padding: 6px;
+  position: absolute;
+  right: 8px;
+  top: 32px;
+  width: min(240px, 90%);
+  z-index: 3;
+}
+
 .date-time-title-button {
   flex: 0 0 var(--ui-control-width);
 }
 
 .date-time-content {
-  padding: 8px 8px 10px;
+  padding: 7px 6px;
 }
 
 .date-time-tabs {
@@ -371,241 +410,205 @@
   z-index: 1;
 }
 
+.date-time-dialog .date-time-tabs {
+  padding-left: 0;
+  margin-bottom: -1px;
+  align-items: end;
+}
+
+.date-time-dialog .date-time-tab {
+  min-height: 19px;
+  padding: 2px 6px 3px;
+  line-height: 14px;
+}
+
+.date-time-dialog .date-time-tab[aria-selected="true"] {
+  min-height: 21px;
+  padding-inline: 8px;
+  z-index: 1;
+}
+
+.date-time-dialog .date-time-tab[aria-selected="false"]::after,
+.date-time-dialog [hidden] {
+  display: none;
+}
+
+.date-time-dialog .date-time-panel {
+  border-width: 1px;
+  gap: 0 9px;
+  grid-template-columns: minmax(0, 1.07fr) minmax(0, 1fr);
+  min-height: 254px;
+  padding: 4px 13px 0 9px;
+}
+
 .date-time-group {
   border: 2px groove var(--surface-light);
+  height: 204px;
   margin: 0;
   min-width: 0;
-  padding: 18px 14px 14px;
+  padding: 12px 9px 0;
 }
 
 .date-time-group legend {
-  font-size: var(--ui-font-size);
-  padding: 0 4px;
-}
-
-.date-time-group legend u {
-  text-underline-offset: 2px;
+  padding: 0 2px;
+  margin-left: -3px;
+  line-height: 13px;
 }
 
 .date-time-date-fields {
   display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr) minmax(114px, 0.8fr);
-  margin: 0 4px 17px;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 78px;
+  margin-bottom: 11px;
 }
 
-.date-time-control {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 22px;
-  min-width: 0;
-}
-
-.date-time-readout,
-.date-time-time-field {
-  align-items: center;
+.date-time-control, .date-time-time-field {
   background: #fff;
   box-shadow: var(--bevel-sunken);
-  display: flex;
-  font-size: var(--ui-font-size);
-  height: 30px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17px;
+  height: 21px;
   min-width: 0;
-  padding: 3px 7px;
+  padding: 2px;
 }
 
-.date-time-readout {
+.date-time-readout, .date-time-time-field input {
+  background: transparent;
   border: 0;
   border-radius: 0;
-  color: var(--surface-shadow);
+  color: black;
   font: inherit;
-  font-size: var(--ui-font-size);
-  opacity: 1;
+  box-shadow: none;
+  line-height: 17px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 2px;
   width: 100%;
-  -webkit-text-fill-color: var(--surface-shadow);
 }
 
-.date-time-picker-arrow,
-.date-time-spinner {
+.date-time-month, #zone-panel .date-time-readout {
+  background: var(--highlight);
+  color: var(--highlight-text);
+  outline: 1px dotted var(--surface-light);
+  outline-offset: -1px;
+}
+
+.date-time-picker-arrow, .date-time-spinner i {
   background: var(--surface);
   box-shadow: var(--bevel-raised);
   display: grid;
-  height: 30px;
-  width: 22px;
+  place-items: center;
 }
 
-.date-time-picker-arrow::after {
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-top: 6px solid var(--surface-shadow);
+.date-time-picker-arrow::after, .date-time-spinner i::after {
+  border-inline: 4px solid transparent;
+  border-top: 4px solid black;
   content: "";
-  justify-self: center;
-  margin-top: 12px;
 }
 
 .date-time-spinner {
+  display: grid;
   grid-template-rows: 1fr 1fr;
-}
-
-.date-time-spinner i {
-  box-shadow: var(--bevel-raised);
-  position: relative;
+  margin: -2px -2px -2px 0;
 }
 
 .date-time-spinner i::after {
-  border-left: 4px solid transparent;
-  border-right: 4px solid transparent;
-  content: "";
-  left: 7px;
-  position: absolute;
+  border-width: 3px 3px 0;
 }
 
 .date-time-spinner i:first-child::after {
-  border-bottom: 5px solid var(--surface-shadow);
-  top: 5px;
-}
-
-.date-time-spinner i:last-child::after {
-  border-top: 5px solid var(--surface-shadow);
-  bottom: 4px;
+  transform: rotate(180deg);
 }
 
 .date-time-calendar {
   background: #fff;
   box-shadow: var(--bevel-sunken);
-  min-height: 236px;
+  height: 131px;
   padding: 2px;
 }
 
-.date-time-weekdays,
-.date-time-days {
+.date-time-weekdays, .date-time-days {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
+  text-align: center;
 }
 
 .date-time-weekdays {
   background: var(--surface-shadow);
-  color: var(--surface-mid);
-  font-size: 14px;
-  padding: 7px 5px 6px;
-  text-align: center;
+  color: var(--surface);
+  line-height: 19px;
 }
 
 .date-time-days {
-  align-content: start;
-  font-size: 16px;
-  gap: 5px 1px;
-  padding: 9px 6px;
-  text-align: center;
-}
-
-.date-time-day {
+  padding-top: 2px;
+  grid-auto-rows: 17.5px;
   align-items: center;
-  display: flex;
-  height: 24px;
-  justify-content: center;
 }
 
 .date-time-day.is-today span {
   background: var(--highlight);
   color: var(--highlight-text);
-  outline: 1px dotted var(--surface-light);
-  outline-offset: -2px;
-  padding: 2px 4px;
-}
-
-.date-time-clock-group {
-  align-items: center;
-  display: flex;
-  flex-direction: column;
+  padding: 0 1px;
 }
 
 .date-time-clock {
   display: block;
-  height: 244px;
+  height: 130px;
   margin: 0 auto 13px;
-  width: 244px;
-}
-
-.date-time-clock-face {
-  fill: var(--surface);
-  stroke: none;
-}
-
-.date-time-clock-minute-ring {
-  fill: none;
-  stroke: #fff;
-  stroke-dasharray: 0.28 0.72;
-  stroke-linecap: square;
-  stroke-width: 2.2;
-}
-
-.date-time-clock-major-ticks line {
-  stroke: #008080;
-  stroke-linecap: square;
-  stroke-width: 2.6;
-}
-
-.date-time-hour-hand,
-.date-time-minute-hand {
-  stroke: #008080;
-  stroke-linecap: square;
-}
-
-.date-time-hour-hand {
-  stroke-width: 8;
-}
-
-.date-time-minute-hand {
-  stroke-width: 6;
-}
-
-.date-time-second-hand {
-  stroke: var(--surface-shadow);
-  stroke-width: 2;
-}
-
-.date-time-clock-pin {
-  fill: #f00;
+  width: 130px;
 }
 
 .date-time-time-field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 22px;
-  height: 31px;
-  padding: 0 0 0 6px;
-  width: 152px;
+  margin: auto;
+  width: 94px;
+  transform: translateX(8px);
 }
 
 .date-time-time-field input {
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  color: var(--surface-shadow);
-  font-size: 18px;
-  min-width: 0;
-  opacity: 1;
-  padding: 0;
-  user-select: text;
-  width: 100%;
-  -webkit-text-fill-color: var(--surface-shadow);
+  font-size: 12px;
+  text-align: center;
 }
 
 .date-time-zone {
-  font-size: 14px;
-  margin: 15px 10px 18px;
+  grid-column: 1 / -1;
+  margin: 13px 0;
+  line-height: 15px;
 }
 
-.date-time-zone:focus-visible {
-  outline: 1px dotted #000;
+.date-time-dialog #zone-panel {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 8px 12px;
+  gap: 5px;
+}
+
+.date-time-map {
+  background: url("/images/win95-timezone.png") center / 100% 100%;
+  box-shadow: var(--bevel-sunken);
+  width: 100%;
+  aspect-ratio: 360 / 188;
+  align-self: center;
+  image-rendering: pixelated;
+}
+
+#zone-panel label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#zone-panel input {
+  margin: 0;
 }
 
 .date-time-buttons {
   display: flex;
-  gap: 12px;
+  gap: 6px;
+  margin-top: 6px;
   justify-content: flex-end;
 }
 
-.date-time-buttons .setup-button {
-  min-width: 112px;
+.date-time-buttons .setup-button.is-default {
+  box-shadow: inset 0 0 0 1px black, inset 2px 2px white, inset -2px -2px #808080;
 }
 
 .about-title {

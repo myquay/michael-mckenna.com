@@ -45,9 +45,18 @@ export const formatNewZealandTaskbarTime = (date = new Date()) => taskbarFormatt
   .format(date)
   .toUpperCase();
 
-export const formatDialogTime = (parts) => [parts.hour, parts.minute, parts.second]
-  .map((value) => String(value).padStart(2, "0"))
-  .join(":");
+const zoneFormatter = new Intl.DateTimeFormat("en-NZ", {
+  timeZone: newZealandTimeZone,
+  timeZoneName: "long"
+});
+
+export const getNewZealandZoneName = (date) => zoneFormatter.formatToParts(date)
+  .find((part) => part.type === "timeZoneName").value;
+
+export const formatDialogTime = ({ hour, minute, second }) => {
+  const digits = (value) => String(value).padStart(2, "0");
+  return `${hour % 12 || 12}:${digits(minute)}:${digits(second)} ${hour < 12 ? "AM" : "PM"}`;
+};
 
 export const getMonthName = (month) => monthFormatter.format(new Date(Date.UTC(2000, month - 1, 1)));
 
