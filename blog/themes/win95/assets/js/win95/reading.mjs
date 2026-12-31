@@ -42,7 +42,7 @@ function setFocus(root, enabled) {
   button.textContent = enabled ? "Exit Focus" : "Focus";
   button.title = enabled ? "Exit Focus (Esc)" : "Distraction-free reading";
   restore();
-  if (enabled) content.focus({ preventScroll: true });
+  if (enabled || root.classList.contains("hide-tools")) content.focus({ preventScroll: true });
 }
 
 export function exitFocus(root) {
@@ -68,7 +68,59 @@ function updateSize(root) {
   restore();
 }
 
-export function bindReader(root) {
+function changeFont(root, font) {
+  const restore = rememberPlace(root.querySelector(".document-content"));
+  root.dataset.font = font;
+  root.querySelector("[data-reader-font]").value = font;
+  restore();
+}
+
+export function selectedText(content, selection) {
+  if (!selection || selection.isCollapsed || !content.contains(selection.anchorNode)
+    || !content.contains(selection.focusNode)) return "";
+  return selection.toString();
+}
+
+export function readerMenu(button, copyText) {
+  const root = button.closest("[data-reader]");
+  const content = root.querySelector(".document-content");
+  const text = selectedText(content, window.getSelection());
+  const tool = (label, action, key) => {
+    const target = root.querySelector('[data-reading="' + action + '"]');
+    return { label, key, disabled: target.disabled, run: () => target.click() };
+  };
+  const toggle = (label, part) => ({
+    label, checked: !root.classList.contains("hide-" + part),
+    run: () => {
+      const restore = rememberPlace(content);
+      root.classList.toggle("hide-" + part);
+      restore();
+    }
+  });
+  const fonts = Array.from(root.querySelector("[data-reader-font]").options, option => ({
+    label: option.text, radio: true, checked: option.selected, run: () => changeFont(root, option.value)
+  }));
+  const menus = {
+    file: [tool("Print...", "print"), tool("Copy Link", "link", "l"), null,
+      { label: "Close", run: () => root.querySelector('[data-window-action="close"]').click() }],
+    edit: [
+      { label: "Copy", disabled: !text, run: async () => await copyText(text) ? "Copied." : "Could not copy selection." },
+      { label: "Select All", key: "a", run: () => {
+        content.focus({ preventScroll: true });
+        window.getSelection().selectAllChildren(content);
+      } },
+      null, tool("Find Articles...", "find")
+    ],
+    view: [toggle("Toolbar", "tools"), toggle("Ruler", "ruler"), toggle("Status Bar", "status"),
+      null, tool("Focus", "focus")],
+    format: [...fonts, null, tool("Increase Text Size", "larger"), tool("Decrease Text Size", "smaller"),
+      tool("Reset Text Size", "reset")],
+    help: [{ label: "Keyboard Shortcuts...", run: () => document.getElementById("keyboard-help").showModal() }]
+  };
+  return { item: button, label: button.textContent, commands: menus[button.dataset.readerMenu] };
+}
+
+export function bindReader(root, { copyText, openFind, announce }) {
   const content = root.querySelector(".document-content");
   const meter = root.querySelector(".reading-meter progress");
   const label = root.querySelector("[data-percent]");
@@ -85,10 +137,17 @@ export function bindReader(root) {
   observer.observe(content);
   observer.observe(content.querySelector(".document-body"));
   observer.observe(content.querySelector(".document-header"));
-  root.querySelector(".window-menu").addEventListener("click", event => {
+  root.querySelector("[data-reader-font]").addEventListener("change", event => changeFont(root, event.target.value));
+  root.querySelector(".reader-tools").addEventListener("click", async event => {
     const action = event.target.closest("[data-reading]")?.dataset.reading;
     if (!action) return;
-    if (action === "print") {
+    if (action === "find") {
+      openFind(event.target.closest("button"));
+    } else if (action === "link") {
+      const url = new URL(root.dataset.windowUrl, document.baseURI);
+      const copied = await copyText(url.href);
+      announce(copied ? "Link copied." : "Could not copy link.");
+    } else if (action === "print") {
       window.print();
     } else if (action === "focus") {
       setFocus(root, !root.classList.contains("is-reading"));

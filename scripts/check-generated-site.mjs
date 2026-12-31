@@ -201,6 +201,13 @@ for (const file of windowFragments) {
   if (!page.includes(`rel="canonical" href="https://michael-mckenna.com${route}"`)) {
     throw new Error(`Unexpected canonical URL for ${route}`);
   }
+  if (page.includes("data-reader ") || fragment.includes("data-reader ")) {
+    for (const control of ['data-reader-menu="file"', 'data-reader-font', 'data-reading="focus"', 'data-percent']) {
+      if (!page.includes(control) || !fragment.includes(control)) {
+        throw new Error(`Missing reader control ${control} for ${route}`);
+      }
+    }
+  }
   const noindex = '<meta name="robots" content="noindex">';
   if (!fragment.includes(noindex) || page.includes(noindex)) {
     throw new Error(`Incorrect indexing policy for ${file}`);
@@ -213,7 +220,7 @@ for (const file of windowFragments) {
 
 const incompatibleWindowFragments = windowFragments.filter((file) => {
   const source = fs.readFileSync(file, "utf8");
-  return source.includes("data-window-id=") && !source.includes('data-window-contract-version="4"');
+  return source.includes("data-window-id=") && !source.includes('data-window-contract-version="5"');
 });
 
 if (incompatibleWindowFragments.length > 0) {

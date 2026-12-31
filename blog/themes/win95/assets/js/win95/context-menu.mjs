@@ -44,6 +44,7 @@ export function bindContextMenu({ commandsFor, viewport }) {
   status.className = "context-status";
   status.setAttribute("role", "status");
   document.body.append(menu, status);
+  const menuTrigger = "[data-system-menu], [data-explorer-menu], [data-reader-menu]";
   let timer;
   let opener;
   let trigger;
@@ -62,12 +63,12 @@ export function bindContextMenu({ commandsFor, viewport }) {
     opener = null;
   };
   const show = (event, keyboard) => {
-    const target = event.target.closest("[data-system-menu], [data-explorer-menu]") || event.target;
+    const target = event.target.closest(menuTrigger) || event.target;
     const context = commandsFor(target);
     if (!context) return;
     event.preventDefault();
     close();
-    if (target.matches("[data-system-menu], [data-explorer-menu]")) {
+    if (target.matches(menuTrigger)) {
       trigger = target;
       trigger.setAttribute("aria-expanded", "true");
     }
@@ -85,7 +86,10 @@ export function bindContextMenu({ commandsFor, viewport }) {
       const button = document.createElement("button");
       button.className = "window-dropdown-item";
       button.type = "button";
-      button.setAttribute("role", "menuitem");
+      if (typeof command.checked === "boolean") {
+        button.setAttribute("role", command.radio ? "menuitemradio" : "menuitemcheckbox");
+        button.setAttribute("aria-checked", String(command.checked));
+      } else button.setAttribute("role", "menuitem");
       button.tabIndex = -1;
       button.disabled = Boolean(command.disabled);
       const key = command.key || command.label[0].toLowerCase();
@@ -118,7 +122,7 @@ export function bindContextMenu({ commandsFor, viewport }) {
   };
 
   document.addEventListener("click", event => {
-    const button = event.target.closest("[data-system-menu], [data-explorer-menu]");
+    const button = event.target.closest(menuTrigger);
     if (!button) return;
     if (button.hasAttribute("data-system-menu") && event.detail === 2) {
       close();
@@ -142,10 +146,10 @@ export function bindContextMenu({ commandsFor, viewport }) {
   });
   menu.addEventListener("keydown", event => {
     const match = Array.from(menu.querySelectorAll("[data-key]")).find(button => button.dataset.key === event.key.toLowerCase());
-    if (trigger?.dataset.explorerMenu && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+    if ((trigger?.dataset.explorerMenu || trigger?.dataset.readerMenu) && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
       event.preventDefault();
       const bar = trigger.closest(".window-menu");
-      const buttons = Array.from(bar.querySelectorAll("[data-explorer-menu], [data-view-menu-button]:enabled"));
+      const buttons = Array.from(bar.querySelectorAll("[data-reader-menu], [data-explorer-menu], [data-view-menu-button]:enabled"));
       const index = buttons.indexOf(trigger);
       close();
       const next = buttons[(index + (event.key === "ArrowLeft" ? -1 : 1) + buttons.length) % buttons.length];
@@ -170,4 +174,5 @@ export function bindContextMenu({ commandsFor, viewport }) {
   document.addEventListener("scroll", dismiss, true);
   window.addEventListener("blur", () => close());
   window.addEventListener("resize", () => close());
+  return announce;
 }

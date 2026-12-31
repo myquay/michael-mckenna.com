@@ -1,13 +1,5 @@
 <nav class="window-menu" aria-label="{{ .label }}">
-  {{ if .reader }}
-    <button type="button" data-reading="smaller" title="Decrease text size" aria-label="Decrease text size">A−</button>
-    <button type="button" data-reading="reset" title="Reset text size" aria-label="Reset text size">100%</button>
-    <button type="button" data-reading="larger" title="Increase text size" aria-label="Increase text size">A+</button>
-    <span class="taskbar-divider" aria-hidden="true"></span>
-    <button type="button" data-reading="focus" title="Distraction-free reading" aria-pressed="false">Focus</button>
-    <button type="button" data-reading="print">Print...</button>
-    {{ if .article }}<button type="button" data-favourite aria-pressed="false">Add to Favourites</button>{{ end }}
-  {{ else if .viewMenuId }}
+  {{ if .viewMenuId }}
     <button type="button" data-explorer-menu="file" aria-haspopup="menu" aria-expanded="false"><u>F</u>ile</button>
     <button type="button" data-explorer-menu="edit" aria-haspopup="menu" aria-expanded="false"><u>E</u>dit</button>
     {{ partial "view-menu.html" (dict "id" .viewMenuId) }}
