@@ -1,3 +1,7 @@
-<data class="book-stars{{ if .microformats }} p-rating{{ end }}" value="{{ .rating }}" aria-label="{{ .rating }} out of 5 stars">{{ range seq 5 }}{{ if le . $.rating }}★{{ else }}☆{{ end }}{{ end }}</data>
+<data class="book-stars{{ if .microformats }} p-rating{{ end }}" value="{{ .rating }}" aria-label="{{ .rating }} out of 5 stars">{{ range seq 5 }}{{ if $.pixels }}
+  <svg viewBox="0 0 15 15" aria-hidden="true">
+    <path stroke="#604800" fill="{{ if le . $.rating }}#ffcf00{{ else }}white{{ end }}" d="M7.5 1 9 6H14L10 9 11.5 14 7.5 11 3.5 14 5 9 1 6H6Z"/>
+  </svg>
+{{ else if le . $.rating }}★{{ else }}☆{{ end }}{{ end }}</data>
 <span class="book-rating-label">{{ .rating }}{{ if .microformats }}/{{ else }} out of {{ end }}<data{{ if .microformats }} class="p-best"{{ end }} value="5">5</data></span>
 {{ if .microformats }}<data class="p-worst" value="1" hidden>1</data>{{ end }}

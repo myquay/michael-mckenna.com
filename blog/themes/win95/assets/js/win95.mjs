@@ -7,7 +7,8 @@ import { bindContextMenu, desktopGrid, itemMenu } from "./win95/context-menu.mjs
 import { bindStart } from "./win95/start.mjs";
 import { bindFind } from "./win95/find.mjs";
 import { bindIconNavigation, containDialogTab, moveMenuFocus, navigationTarget, setTabStop, tabStops } from "./win95/core/keyboard.mjs";
-import { bindBookViews, showBookPreview, syncBookViews } from "./win95/books.mjs";
+import { bindToolbar, syncToolbar } from "./win95/explorer-toolbar.mjs";
+import { bindBookViews, showBookPreview } from "./win95/books.mjs";
 import { bindSelectableItem, selectExclusive } from "./win95/core/selection.mjs";
 import { applyLayout, undoLayout, planLayout, bindShellTips, bindTaskbarProperties } from "./win95/taskbar.mjs";
 import { placeWindow, placeShortcut, clamp, constrainWindowBounds, resizeExplorerColumns } from "./win95/core/geometry.mjs";
@@ -1590,7 +1591,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       osState.folderViews[state.viewFolder] = view;
     }
     context.list.dataset.view = view;
-    syncBookViews(context, view);
+    syncToolbar(context, view);
 
     context.viewOptionButtons.forEach((button) => {
       button.setAttribute("aria-checked", String(button.dataset.viewOption === view));
@@ -1898,16 +1899,75 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   const selectExplorerFile = (context, item) => {
     selectExclusive(context.fileItems, item);
     const status = context.windowEl.querySelector(".explorer-statusbar span:last-child");
-    if (!status || context.list.hasAttribute("data-book-list")) return;
+    const books = context.list.hasAttribute("data-book-list");
+    if (books) showBookPreview(context, item);
+    if (!status) return;
 
     status.dataset.idleText ??= status.textContent;
-    const text = item ? item.dataset.name : status.dataset.idleText;
+    const selection = books ? "1 selected — " : "";
+    const text = item ? selection + item.dataset.name : status.dataset.idleText;
     if (status.textContent !== text) status.textContent = text;
     status.title = text;
   };
 
   const bindExplorerView = (context) => {
-    if (context?.viewMenuButton) context.viewMenuButton.disabled = !context.list;
+    bindToolbar(context, view => setExplorerView(context, view, { save: true }), () => closeViewMenu(context));
+    if (context.windowEl?.dataset.explorerMenuBound !== "true") {
+      context.viewMenuButton?.addEventListener("click", (event) => {
+        event.stopPropagation();
+        toggleViewMenu(context);
+        if (context.viewMenu.classList.contains("is-open")) {
+          context.viewMenu.querySelector("button")?.focus();
+        }
+      });
+
+      context.viewMenu?.addEventListener("keydown", (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const menu = event.target.closest('[role="menu"]');
+        const child = event.target.closest(".window-dropdown-parent");
+        const match = Array.from(menu.querySelectorAll("button:enabled")).find(button =>
+          button.getClientRects().length && button.closest('[role="menu"]') === menu && button.querySelector("u")?.textContent.toLowerCase() === event.key.toLowerCase());
+        if (match) {
+          event.preventDefault();
+          if (match.classList.contains("has-submenu")) {
+            match.focus();
+            match.parentElement.querySelector("[data-arrange-icons]")?.focus();
+          } else match.click();
+        } else if (event.key === "ArrowLeft" && menu !== context.viewMenu) {
+          event.preventDefault();
+          child.querySelector(".has-submenu").focus();
+        } else if (child && menu === context.viewMenu && ["ArrowRight", "Enter", " "].includes(event.key)) {
+          event.preventDefault();
+          child.querySelector("[data-arrange-icons]").focus();
+        } else {
+          moveMenuFocus(event, tabStops(menu).filter((item) => item.closest('[role="menu"]') === menu));
+        }
+      });
+
+      context.viewOptionButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          setExplorerView(context, button.dataset.viewOption, { save: true });
+          closeViewMenu(context);
+        });
+      });
+
+      context.arrangeIconButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          sortExplorerItems(context, button.dataset.arrangeIcons, { save: true, lineUp: context.list.dataset.view === "icons" });
+          closeViewMenu(context);
+        });
+      });
+
+      context.lineUpIconsButton?.addEventListener("click", () => {
+        if (context.list.dataset.view === "icons") {
+          lineUpExplorerIcons(context, { save: true });
+        }
+
+        closeViewMenu(context);
+      });
+
+      context.windowEl.dataset.explorerMenuBound = "true";
+    }
     if (!context?.list) {
       return;
     }
@@ -2059,72 +2119,11 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     sortExplorerItems(context, state.sort || "date");
     setExplorerView(context, isCompactMode() && !context.list.hasAttribute("data-book-list") ? "list" : state.view || context.list.dataset.view || "details", { persist: false });
 
-    bindBookViews(context, (view) => setExplorerView(context, view, { save: true }),
-      (event, link) => openExplorerItemInWindow(event, link, context));
-
-    if (context.windowEl?.dataset.explorerMenuBound !== "true") {
-      context.viewMenuButton?.addEventListener("click", (event) => {
-        event.stopPropagation();
-        toggleViewMenu(context);
-        if (context.viewMenu.classList.contains("is-open")) {
-          context.viewMenu.querySelector('[aria-checked="true"]')?.focus();
-        }
-      });
-
-      context.viewMenu?.addEventListener("keydown", (event) => {
-        if (event.altKey || event.ctrlKey || event.metaKey) return;
-        const menu = event.target.closest('[role="menu"]');
-        const child = event.target.closest(".window-dropdown-parent");
-        const match = Array.from(menu.querySelectorAll("button:enabled")).find(button =>
-          button.closest('[role="menu"]') === menu && button.querySelector("u")?.textContent.toLowerCase() === event.key.toLowerCase());
-        if (match) {
-          event.preventDefault();
-          if (match.classList.contains("has-submenu")) {
-            match.focus();
-            match.parentElement.querySelector("[data-arrange-icons]")?.focus();
-          } else match.click();
-        } else if (event.key === "ArrowLeft" && menu !== context.viewMenu) {
-          event.preventDefault();
-          child.querySelector(".has-submenu").focus();
-        } else if (child && menu === context.viewMenu && ["ArrowRight", "Enter", " "].includes(event.key)) {
-          event.preventDefault();
-          child.querySelector("[data-arrange-icons]").focus();
-        } else {
-          moveMenuFocus(event, tabStops(menu).filter((item) => item.closest('[role="menu"]') === menu));
-        }
-      });
-
-      context.viewOptionButtons.forEach((button) => {
-        button.addEventListener("click", () => {
-          setExplorerView(context, button.dataset.viewOption, { save: true });
-          closeViewMenu(context);
-        });
-      });
-
-      context.arrangeIconButtons.forEach((button) => {
-        button.addEventListener("click", () => {
-          sortExplorerItems(context, button.dataset.arrangeIcons, { save: true, lineUp: context.list.dataset.view === "icons" });
-          closeViewMenu(context);
-        });
-      });
-
-      context.lineUpIconsButton?.addEventListener("click", () => {
-        if (context.list.dataset.view === "icons") {
-          lineUpExplorerIcons(context, { save: true });
-        }
-
-        closeViewMenu(context);
-      });
-
-      context.windowEl.dataset.explorerMenuBound = "true";
-    }
+    bindBookViews(context, (event, link) => openExplorerItemInWindow(event, link, context));
 
     if (!context.list.dataset.keyboardBound) {
       context.list.dataset.keyboardBound = "true";
-      bindIconNavigation(context.fileItems, (item) => {
-        selectExplorerFile(context, item);
-        showBookPreview(context, item);
-      });
+      bindIconNavigation(context.fileItems, item => selectExplorerFile(context, item));
     }
     context.fileItems.forEach((item) => {
       if (item.dataset.explorerItemBound === "true") {
@@ -2171,10 +2170,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       });
 
       bindSelectableItem(item, {
-        select: () => {
-          selectExplorerFile(context, item);
-          showBookPreview(context, item);
-        },
+        select: () => selectExplorerFile(context, item),
         isCompact: isCompactMode,
         open: (event) => {
           if (item.dataset.driveAlert) {
@@ -2188,8 +2184,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     });
     if (context.list.hasAttribute("data-book-list") && !context.list.querySelector(".is-selected")) {
       const first = context.list.querySelector("[data-file-item]");
-      selectExclusive(context.fileItems, first);
-      showBookPreview(context, first);
+      selectExplorerFile(context, first);
     }
   };
 
@@ -2229,6 +2224,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         if (title.textContent !== text) title.textContent = text;
         if (!compact) appWindow.removeAttribute("data-compact-tree");
         const treeVisible = compact ? appWindow.hasAttribute("data-compact-tree") : mode === "explore";
+        appWindow.querySelector("[data-folder-menu]")?.setAttribute("aria-checked", String(treeVisible));
         appWindow.querySelector("[data-folders-toggle]")?.setAttribute("aria-pressed", String(treeVisible));
       }
       appWindow.classList.toggle("is-normal", item.state === "normal");
@@ -3254,7 +3250,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       const titlebar = appWindow.querySelector(".window-titlebar");
       const bar = appWindow.querySelector(".window-menu");
       if (appWindow.matches(".explorer-window")) {
-        bar?.querySelector("[data-folders-toggle]")?.addEventListener("click", () => {
+        const folders = appWindow.querySelector("[data-folders-toggle]");
+        bar.querySelector("[data-folder-menu]").addEventListener("click", () => folders.click());
+        folders.addEventListener("click", () => {
+          closeViewMenu();
           const item = osState.windows[appId];
           if (isCompactMode()) {
             appWindow.toggleAttribute("data-compact-tree");
@@ -3272,7 +3271,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       if (appWindow.matches(".explorer-window, [data-reader]")) {
         bar?.addEventListener("keydown", event => {
           if (event.altKey || event.metaKey || event.ctrlKey || event.target.closest('[role="menu"]')) return;
-          const buttons = Array.from(bar.querySelectorAll("[data-reader-menu], [data-explorer-menu], [data-view-menu-button]:enabled, [data-folders-toggle]"));
+          const buttons = Array.from(bar.querySelectorAll("[data-reader-menu], [data-explorer-menu], [data-view-menu-button]:enabled"));
           const match = buttons.find(button => button.querySelector("u")?.textContent.toLowerCase() === event.key.toLowerCase());
           if (match || event.key === "ArrowDown") {
             event.preventDefault();
@@ -3710,6 +3709,13 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
   const contextCommands = target => {
     if (target.closest("input, textarea, [contenteditable=true], .document-content, [data-window-action]")) return null;
+    const speaker = target.closest("#volume-button");
+    if (speaker) return {
+      item: speaker, label: "Volume", commands: [
+        { label: "Volume...", run: () => speaker.click() },
+        { label: "Test Sound", disabled: speaker.classList.contains("is-muted"), run: () => playSound("test") }
+      ]
+    };
     const readerButton = target.closest("[data-reader-menu]");
     if (readerButton) return readerMenu(readerButton, copyText);
     const menuButton = target.closest("[data-explorer-menu]");
@@ -3724,6 +3730,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
     const item = target.closest('.desktop-shortcut, [data-file-item], .tree-link, .submenu-item[data-open-kind="folder"]');
     if (item) {
+      if (item.matches(".book-file")) {
+        const context = explorerContexts.find(candidate => candidate.list === item.closest("[data-book-list]"));
+        if (context) selectExplorerFile(context, item);
+      }
       const menu = fileCommands(item);
       if (menu && item.matches(".desktop-shortcut") && !isCompactMode()) {
         menu.commands.push(null, { label: "Move", run: () => moveShortcutByKeyboard(item) });

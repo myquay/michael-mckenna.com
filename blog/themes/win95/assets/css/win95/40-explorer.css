@@ -10,6 +10,87 @@
   grid-column: 1;
 }
 
+.explorer-toolbar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-top: 2px groove white;
+  padding: 2px 3px 1px;
+}
+
+.explorer-toolbar button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: var(--surface);
+  box-shadow: var(--bevel-raised);
+}
+
+.explorer-toolbar svg {
+  width: 16px;
+  height: 16px;
+  shape-rendering: crispEdges;
+  pointer-events: none;
+}
+
+.explorer-toolbar button:is(:active, [aria-pressed="true"]) {
+  box-shadow: var(--bevel-sunken);
+  background: var(--stipple);
+  padding: 2px 0 0 2px;
+}
+
+.explorer-toolbar button:focus-visible, .book-splitter:focus-visible {
+  outline: 1px dotted black;
+  outline-offset: -3px;
+}
+
+.toolbar-divider {
+  border-left: 2px groove white;
+  height: 20px;
+  margin: 0 4px;
+}
+
+.explorer-window :is(.explorer-toolbar, .explorer-statusbar, [data-preview-command], [data-list-command])[hidden] {
+  display: none;
+}
+
+.explorer-window [role="menuitemradio"][aria-checked="true"] .menu-check::before {
+  content: "●";
+  font: 10px Arial, sans-serif;
+}
+
+@media (max-width: 700px), (max-height: 500px) and (max-width: 900px) {
+  .explorer-toolbar button { width: 36px; height: 34px; }
+  .explorer-window .window-menu { overflow: visible; }
+  .explorer-window [data-view-menu] {
+    max-height: calc(100dvh - var(--taskbar-height) - 74px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .explorer-window .submenu-dropdown {
+    position: static;
+    box-shadow: none;
+    padding-left: 10px;
+    min-width: 0;
+  }
+  .explorer-window .window-dropdown-item { min-height: 32px; }
+}
+
+.explorer-panes {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-explorer-mode="open"] :is(.explorer-tree, .explorer-pane-resizer, .explorer-contents > h2) {
+  display: none;
+}
+
+[data-explorer-mode="open"] .explorer-contents {
+  grid-column: 1;
+}
+
 .window-menu > [data-folders-toggle] {
   margin-left: auto;
   box-shadow: var(--bevel-raised);
@@ -492,9 +573,4 @@
 
 .file-list[data-view="details"] {
   scroll-padding-top: calc(var(--ui-row-height) + 4px);
-}
-
-.window-menu > [data-folders-toggle]:focus-visible {
-  outline: 1px dotted currentColor;
-  outline-offset: -3px;
 }
