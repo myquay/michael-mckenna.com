@@ -103,12 +103,12 @@
   }
 
   .taskbar-divider,
-  .arrange-button,
   #arrange-menu {
     display: none;
   }
 
   .taskbar-apps {
+    margin-right: 0;
     gap: 3px;
     overflow-x: auto;
     overflow-y: hidden;
@@ -178,7 +178,7 @@
     width: min(320px, calc(100vw - 6px));
   }
 
-  .start-item {
+  .start-item, .small-start .start-item {
     min-height: 42px;
   }
 
@@ -187,7 +187,7 @@
   }
 
   [data-menu-parent] > .submenu,
-  #start-programs, #start-categories, #start-settings {
+  #start-programs, #start-categories, #start-settings, #start-find {
     max-height: none;
     min-width: 0;
     overflow: visible;

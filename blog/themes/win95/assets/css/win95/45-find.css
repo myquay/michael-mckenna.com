@@ -1,14 +1,3 @@
-.start-find { position: relative; }
-.start-find:is(:hover, :focus-within) .submenu { display: block; }
-.start-find .submenu-item {
-  background: var(--surface);
-  border: 0;
-  color: #000;
-  grid-template-columns: 16px 1fr auto;
-  text-align: left;
-  width: 100%;
-}
-.start-find .submenu-item:is(:hover, :focus-visible) { background: var(--highlight); color: white; }
 .find-dialog {
   font-size: var(--ui-font-size);
   width: 620px;

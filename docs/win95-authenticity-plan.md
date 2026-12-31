@@ -14,7 +14,7 @@ Keep the default colours, compact bevels, solid title bars, Explorer tree, segme
 
 Clicking the Posts title icon produced no menu. Right-clicking its taskbar button opened Cascade, Tile and Undo Arrange. The target window was missing from the choices.
 
-- Make the title icon a labelled button. Open the same menu from that button, a title-bar right-click or the corresponding taskbar button's context menu. Keep Arrange and right-clicking unused taskbar space for global actions.
+- Make the title icon a labelled button. Open the same menu from that button, a title-bar right-click or the corresponding taskbar button's context menu. Keep global arrangement commands in the context menu for unused taskbar space.
 - Offer Restore, Move, Size, Minimise, Maximise and Close, separated into groups. Use the site's existing spelling in the interface. Disable commands according to the target's state and capabilities. Double-clicking the icon closes the window. Double-clicking the title text continues to toggle maximise.
 - For Move and Size, use arrow keys, Enter to commit and Escape to cancel. Keep the title bar reachable. Reuse the existing bounds, focus, close and minimise logic. Avoid intercepting operating-system shortcuts.
 - Extend `window-titlebar.html`, `win95/context-menu.mjs` and the taskbar handlers in `win95.mjs`. Route commands by window instance ID. The current taskbar renderer replaces its buttons, so restore focus by ID after a redraw.
