@@ -103,3 +103,36 @@ export function arrangeWindows(windows, viewport, mode) {
   }
   return result;
 }
+
+// The closest free spot is either the requested point or alongside an occupied
+// edge. Keep free placement when there is room, including between grid cells.
+export function placeShortcut({ x, y, width, height }, occupied, viewport) {
+  const right = Math.max(0, viewport.width - width - 6);
+  const bottom = Math.max(0, viewport.height - height - 6);
+  const target = { x: clamp(Math.round(x), 0, right), y: clamp(Math.round(y), 0, bottom) };
+  const free = (left, top) => occupied.every(box =>
+    left + width <= box.x || left >= box.x + box.width ||
+    top + height <= box.y || top >= box.y + box.height);
+  if (free(target.x, target.y)) return target;
+
+  const xs = [target.x, 0, right];
+  const ys = [target.y, 0, bottom];
+  for (const box of occupied) {
+    xs.push(box.x - width, box.x + box.width);
+    ys.push(box.y - height, box.y + box.height);
+  }
+  let best = target;
+  let distance = Infinity;
+  for (const left of xs) {
+    if (left < 0 || left > right) continue;
+    for (const top of ys) {
+      if (top < 0 || top > bottom || !free(left, top)) continue;
+      const delta = Math.hypot(left - target.x, top - target.y);
+      if (delta < distance) {
+        best = { x: left, y: top };
+        distance = delta;
+      }
+    }
+  }
+  return best;
+}

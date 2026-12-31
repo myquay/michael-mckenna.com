@@ -32,7 +32,7 @@ export function adjustBounds(bounds, mode, key, step, minimums, viewport) {
 }
 
 // Preview geometry outside stored window state until Enter commits it.
-export function keyboardBounds(root, mode, initial, minimums, viewport, commit) {
+export function keyboardBounds(root, mode, initial, minimums, viewport, commit, preview) {
   let next = initial;
   const hint = document.createElement("div");
   hint.className = "context-status";
@@ -40,7 +40,11 @@ export function keyboardBounds(root, mode, initial, minimums, viewport, commit) 
   document.body.append(hint);
   const listeners = new AbortController();
   const show = bounds => {
-    for (const [key, value] of Object.entries(bounds)) root.style.setProperty("--window-" + key, value + "px");
+    if (preview) {
+      preview(bounds);
+    } else {
+      for (const [key, value] of Object.entries(bounds)) root.style.setProperty("--window-" + key, value + "px");
+    }
     hint.textContent = mode + " " + (mode === "Move" ? bounds.x + ", " + bounds.y : bounds.width + " × " + bounds.height)
       + " · Arrows to adjust · Enter to accept · Esc to cancel";
   };
