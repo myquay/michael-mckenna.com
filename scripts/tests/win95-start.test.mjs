@@ -43,3 +43,17 @@ test("categories merge equivalent tags without duplicating posts or changing pub
     ["GitHub", [newest, older]], ["Hugo", [older]], ["JSON Patch", [newest]]
   ]);
 });
+
+test("clearing reading history keeps saved favourites and allows new visits", () => {
+  const cache = storage();
+  const lists = articleLists(articles, cache);
+  lists.visit(articles[0].url);
+  lists.toggle(articles[0].url);
+  lists.clearHistory();
+  assert.deepEqual(lists.recent(), []);
+  const reopened = articleLists(articles, cache);
+  assert.deepEqual(reopened.recent(), []);
+  assert.deepEqual(reopened.favourites(), [articles[0]]);
+  reopened.visit(articles[0].url);
+  assert.deepEqual(reopened.recent(), [articles[0]]);
+});

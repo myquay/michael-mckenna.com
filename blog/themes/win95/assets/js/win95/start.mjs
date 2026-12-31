@@ -50,6 +50,10 @@ export function articleLists(articles, storage) {
       recent = [path, ...recent.filter(item => item !== path)].slice(0, 6);
       write(recentKey, recent);
     },
+    clearHistory() {
+      recent = [];
+      write(recentKey, recent);
+    },
     toggle(path) {
       if (!index.has(path)) return;
       if (favourites.has(path)) favourites.delete(path);
@@ -79,6 +83,7 @@ export function bindStart(menu, { compact, close, open, restart }) {
   const links = items => items.map(article => {
     const link = element("a", "submenu-item");
     link.href = article.url;
+    link.dataset.tip = article.title;
     const icon = element("img", "");
     icon.src = "/images/win95-icons/w95_2.ico";
     icon.alt = "";
@@ -150,7 +155,9 @@ export function bindStart(menu, { compact, close, open, restart }) {
     // Fixed flyouts escape the scrolling category list and stay above the taskbar.
     const rect = button.getBoundingClientRect();
     const bottom = menu.getBoundingClientRect().bottom;
-    panel.style.left = Math.min(rect.right - 2, window.innerWidth - panel.offsetWidth - 4) + "px";
+    const rightLimit = window.innerWidth - panel.offsetWidth - 4;
+    const left = rect.left - panel.offsetWidth + 2;
+    panel.style.left = (rect.right > rightLimit && left >= 2 ? left : Math.min(rect.right - 2, rightLimit)) + "px";
     panel.style.top = Math.max(2, Math.min(rect.top, bottom - panel.offsetHeight)) + "px";
   };
   categories.addEventListener("scroll", () => {
@@ -190,8 +197,8 @@ export function bindStart(menu, { compact, close, open, restart }) {
   const choices = root => [...root.querySelectorAll(".start-item, .submenu-item")]
     .filter(item => !item.disabled && (item.closest(".submenu") || menu) === root);
   const keys = { programs: "p", recent: "e", favourites: "v", categories: "c", settings: "s",
-    find: "f", about: "a", run: "r", shutdown: "u", display: "d" };
-  for (const item of menu.querySelectorAll(".start-item, [data-start-action=display]")) {
+    find: "f", about: "a", run: "r", shutdown: "u", display: "d", taskbar: "t" };
+  for (const item of menu.querySelectorAll(".start-item, #start-settings button, #start-find button")) {
     const key = keys[item.dataset.startAction || item.getAttribute("aria-controls")?.slice(6)];
     const text = (item.querySelector(".start-item-label") || item).lastChild;
     const index = text.textContent.toLowerCase().indexOf(key);
@@ -221,10 +228,9 @@ export function bindStart(menu, { compact, close, open, restart }) {
     const button = event.target;
     const parent = button.parentElement;
     const panel = button.closest(".submenu");
-    if (parent.matches("[data-menu-parent], .start-find") &&
-        (event.key === "ArrowRight" || (!parent.matches(".start-find") && ["Enter", " "].includes(event.key)))) {
+    if (parent.matches("[data-menu-parent]") && ["ArrowRight", "Enter", " "].includes(event.key)) {
       event.preventDefault();
-      if (!parent.matches(".start-find")) expand(parent);
+      expand(parent);
       const submenu = parent.lastElementChild;
       (choices(submenu)[0] || submenu.querySelector(".start-empty"))?.focus();
     } else if (panel && ["ArrowLeft", "Escape"].includes(event.key)) {
@@ -253,5 +259,5 @@ export function bindStart(menu, { compact, close, open, restart }) {
     else power.showModal();
   });
 
-  return { accessKey, refresh, updateButtons, visit: lists.visit, collapse: () => collapse(menu) };
+  return { accessKey, clearHistory: lists.clearHistory, refresh, updateButtons, visit: lists.visit, collapse: () => collapse(menu) };
 }

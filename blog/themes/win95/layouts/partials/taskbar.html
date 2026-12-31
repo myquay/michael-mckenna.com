@@ -49,18 +49,21 @@
         <button type="button" class="submenu-item" data-start-action="display" aria-haspopup="dialog">
           <img src="/images/win95-icons/w95_16.ico" alt=""><span class="start-item-label">Display...</span>
         </button>
+        <button type="button" class="submenu-item" data-start-action="taskbar" aria-haspopup="dialog">
+          <img src="/images/win95-icons/w95_22.ico" alt=""><span class="start-item-label">Taskbar...</span>
+        </button>
       </div>
     </div>
 
-    <div class="start-find">
-      <button class="start-item" type="button" data-start-action="find" aria-keyshortcuts="F3" aria-haspopup="dialog">
+    <div data-menu-parent>
+      <button class="start-item" type="button" aria-expanded="false" aria-controls="start-find">
         <img src="/images/win95-icons/w95_23.ico" alt="">
         <span class="start-item-label">Find</span>
         <span class="start-arrow" aria-hidden="true"></span>
       </button>
-      <div class="submenu">
-        <button type="button" class="submenu-item" data-start-action="find" aria-haspopup="dialog">
-          <img src="/images/win95-icons/w95_23.ico" alt="">Files or Folders...<span>F3</span>
+      <div class="submenu" id="start-find">
+        <button type="button" class="submenu-item" aria-keyshortcuts="F3" data-start-action="find" aria-haspopup="dialog">
+          <img src="/images/win95-icons/w95_23.ico" alt=""><span class="start-item-label">Files or Folders...</span><span>F3</span>
         </button>
       </div>
     </div>
@@ -89,20 +92,22 @@
 {{ partialCached "start-articles.html" site.Home }}
 {{ partial "shutdown.html" . }}
 
-<footer class="taskbar" aria-label="Taskbar">
+<div class="taskbar-edge" aria-hidden="true"></div>
+<footer class="taskbar" aria-label="Taskbar" tabindex="-1">
   <button class="start-button" id="start-button" type="button" aria-expanded="false" aria-controls="start-menu">
     <img src="/images/win95-icons/w95_40.ico" alt="">
     <span>Start</span>
   </button>
   <span class="taskbar-divider" aria-hidden="true"></span>
   <div class="taskbar-apps" id="taskbar-apps" aria-label="Open windows"></div>
-  <button class="arrange-button" id="arrange-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="arrange-menu" title="Arrange open windows">Arrange</button>
-  <div id="arrange-menu" role="menu" aria-label="Arrange windows" tabindex="-1" hidden>
-    <button type="button" role="menuitem" data-arrange="cascade">Cascade Windows</button>
+  <div id="arrange-menu" role="menu" aria-label="Taskbar menu" tabindex="-1" hidden>
+    <button type="button" role="menuitem" data-arrange="cascade">Cascade</button>
     <button type="button" role="menuitem" data-arrange="horizontal">Tile Horizontally</button>
     <button type="button" role="menuitem" data-arrange="vertical">Tile Vertically</button>
+    <button type="button" role="menuitem" data-arrange="minimize">Minimize All Windows</button>
+    <button type="button" role="menuitem" data-arrange="undo" hidden></button>
     <div class="start-separator"></div>
-    <button type="button" role="menuitem" data-arrange="undo">Undo Arrange</button>
+    <button type="button" role="menuitem" data-arrange="properties">Properties</button>
   </div>
   <div class="tray" aria-label="System tray">
     <button id="volume-button" class="is-muted" type="button" aria-label="Volume (muted)" aria-expanded="false" aria-controls="volume-panel">
@@ -126,3 +131,32 @@
     </button>
   </div>
 </footer>
+
+<div id="shell-tip" aria-hidden="true" hidden></div>
+<dialog id="taskbar-properties" aria-labelledby="taskbar-title">
+  <form method="dialog">
+    <div class="setup-titlebar">
+      <span id="taskbar-title">Taskbar Properties</span>
+      <button class="setup-close" type="button" data-cancel aria-label="Close"></button>
+    </div>
+    <div class="run-dialog-body">
+      <fieldset>
+        <legend>Taskbar options</legend>
+        <label><input type="checkbox" name="onTop" autofocus> Always on top</label>
+        <label><input type="checkbox" name="autoHide"> Auto hide</label>
+        <label><input type="checkbox" name="smallIcons"> Show small icons in Start menu</label>
+        <label><input type="checkbox" name="clock"> Show clock</label>
+      </fieldset>
+      <fieldset>
+        <legend>Recent Articles</legend>
+        <label><input type="checkbox" name="clearHistory"> Clear reading history</label>
+        <p>Favourites and latest articles will stay in the Start menu.</p>
+      </fieldset>
+      <div class="run-dialog-buttons">
+        <button class="setup-button is-default" type="submit">OK</button>
+        <button class="setup-button" type="button" data-cancel>Cancel</button>
+        <button class="setup-button" type="button" data-apply>Apply</button>
+      </div>
+    </div>
+  </form>
+</dialog>

@@ -9,7 +9,8 @@ import { bindFind } from "./win95/find.mjs";
 import { bindIconNavigation, containDialogTab, moveMenuFocus, navigationTarget, setTabStop, tabStops } from "./win95/core/keyboard.mjs";
 import { bindBookViews, showBookPreview, syncBookViews } from "./win95/books.mjs";
 import { bindSelectableItem, selectExclusive } from "./win95/core/selection.mjs";
-import { arrangeWindows, placeWindow, placeShortcut, clamp, constrainWindowBounds, resizeExplorerColumns } from "./win95/core/geometry.mjs";
+import { applyLayout, undoLayout, planLayout, bindShellTips, bindTaskbarProperties } from "./win95/taskbar.mjs";
+import { placeWindow, placeShortcut, clamp, constrainWindowBounds, resizeExplorerColumns } from "./win95/core/geometry.mjs";
 import {
   allocateExplorerInstanceId,
   createExplorerSession,
@@ -92,7 +93,12 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   const legacyShortcutStorageKey = "michael95.win95Theme.shortcutPositions";
   const compactModeQuery = window.matchMedia("(max-width: 700px), (max-height: 500px) and (max-width: 900px)");
   const isCompactMode = () => compactModeQuery.matches;
-  const taskbarHeight = () => document.querySelector(".taskbar")?.offsetHeight || 30;
+  const taskbarHeight = () => {
+    const root = document.documentElement.classList;
+    if (root.contains("hide-taskbar")) return 2;
+    if (root.contains("lower-taskbar")) return 0;
+    return document.querySelector(".taskbar")?.offsetHeight || 30;
+  };
   const dragThreshold = 4;
   const desktopUrl = "/";
   const explorerTreeVersion = 2;
@@ -681,7 +687,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
       recent.push([appId, item.restoreBounds || clampWindowBounds(appId, item)]);
       osState.closedBounds = Object.fromEntries(recent.slice(-50));
     }
-    previousLayout?.delete(appId);
+    previousLayout?.windows.delete(appId);
     delete osState.windows[appId];
     delete osState.explorers[appId];
 
@@ -1400,6 +1406,9 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         const title = item.title || applications[item.id]?.title || item.id;
         label.textContent = isExplorerWindowId(item.id) && explorerMode(item) === "explore" ? "Exploring - " + title : title;
 
+        // Compact mode hides inactive labels but the buttons still need names.
+        button.setAttribute("aria-label", label.textContent);
+        button.dataset.tip = label.textContent;
         button.append(icon, label);
         button.addEventListener("click", () => {
           activateTaskbarWindow(item.id);
@@ -1408,6 +1417,13 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         taskbarApps.append(button);
         if (focusedId === item.id) button.focus({ preventScroll: true });
       });
+    const current = taskbarButton(focusedId || osState.activeWindowId);
+    if (current && taskbarApps.scrollWidth > taskbarApps.clientWidth) {
+      const strip = taskbarApps.getBoundingClientRect();
+      const bounds = current.getBoundingClientRect();
+      if (bounds.left < strip.left) taskbarApps.scrollLeft += bounds.left - strip.left;
+      else if (bounds.right > strip.right) taskbarApps.scrollLeft += bounds.right - strip.right;
+    }
   }
 
   const closeViewMenu = (context) => {
@@ -2628,6 +2644,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
     trayTime.textContent = taskbarTime;
     trayTime.dateTime = now.toISOString();
+    if (trayTimeButton) trayTimeButton.dataset.tip = `${parts.day} ${monthName} ${parts.year}, New Zealand time`;
     trayTimeButton?.setAttribute("aria-label", `${taskbarTime}, ${parts.day} ${monthName} ${parts.year}, New Zealand time`);
 
     if (!dateTimeDialog) {
@@ -3364,35 +3381,24 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
   };
 
-  const arrangeButton = document.getElementById("arrange-button");
   const arrangeMenu = document.getElementById("arrange-menu");
   const closeArrangeMenu = () => {
     if (!arrangeMenu) return;
     arrangeMenu.hidden = true;
-    arrangeButton.setAttribute("aria-expanded", "false");
   };
 
-  const movableWindows = () => visibleNonModalWindows().reverse()
-    .filter(item => item.capabilities?.move !== false && !item.capabilities?.fixedSize);
-
-  const arrange = (mode) => {
-    const items = movableWindows();
+  const arrange = mode => {
     if (mode === "undo") {
-      for (const item of items) {
-        const saved = previousLayout?.get(item.id);
-        if (saved) Object.assign(item, saved, clampWindowBounds(item.id, saved.restoreBounds));
-      }
+      if (!previousLayout) return;
+      const activeId = undoLayout(previousLayout, osState.windows);
       previousLayout = null;
+      osState.activeWindowId = isVisibleWindow(osState.windows[activeId])
+        ? activeId : visibleNonModalWindows()[0]?.id || null;
     } else {
-      const layout = arrangeWindows(items, viewportBounds(), mode);
-      if (!layout) return;
-      previousLayout = new Map(items.map(item => [item.id, {
-        state: item.state,
-        restoreBounds: item.restoreBounds || clampWindowBounds(item.id, item)
-      }]));
-      items.forEach((item, index) => {
-        Object.assign(item, layout[index], { state: "normal", restoreBounds: layout[index] });
-      });
+      const plan = planLayout(mode, visibleNonModalWindows().reverse(), viewportBounds());
+      if (!plan) return;
+      previousLayout = applyLayout(plan, osState.activeWindowId);
+      if (mode === "minimize") osState.activeWindowId = visibleNonModalWindows()[0]?.id || null;
     }
     saveOsState();
     applyWindowState();
@@ -3402,49 +3408,56 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
 
   const bindTaskbar = () => {
     renderTaskbar();
-    if (!arrangeMenu || !arrangeButton) return;
+    const taskbar = arrangeMenu?.closest(".taskbar");
+    if (!taskbar) return;
+    bindShellTips();
+    const properties = () => {
+      closeStartMenu();
+      startButton.focus({ preventScroll: true });
+      showTaskbarProperties();
+    };
+    startMenu.querySelector('[data-start-action="taskbar"]').addEventListener("click", properties);
     const commands = Array.from(arrangeMenu.querySelectorAll("[data-arrange]"));
     const open = (x) => {
       closeStartMenu();
       closeViewMenu();
-      const items = movableWindows();
+      const items = visibleNonModalWindows().reverse();
       for (const command of commands) {
         const mode = command.dataset.arrange;
-        command.disabled = mode === "undo"
-          ? !items.some(item => previousLayout?.has(item.id))
-          : items.length < 2 || !arrangeWindows(items, viewportBounds(), mode);
+        if (mode === "undo") {
+          command.hidden = command.disabled = !previousLayout?.windows.size;
+          command.textContent = command.hidden ? "" : "Undo " + previousLayout.label;
+        } else if (mode !== "properties") {
+          command.disabled = !planLayout(mode, items, viewportBounds());
+        }
       }
       arrangeMenu.hidden = false;
-      arrangeButton.setAttribute("aria-expanded", "true");
       arrangeMenu.style.left = clamp(x, 2, window.innerWidth - arrangeMenu.offsetWidth - 2) + "px";
       (commands.find(command => !command.disabled) || arrangeMenu).focus();
     };
-    arrangeButton.addEventListener("click", () => {
-      if (arrangeMenu.hidden) open(arrangeButton.getBoundingClientRect().left);
-      else closeArrangeMenu();
-    });
-    arrangeButton.closest(".taskbar").addEventListener("contextmenu", event => {
+    taskbar.addEventListener("contextmenu", event => {
       if (isCompactMode() || event.target.closest(".tray, .start-button, [data-taskbar-app]")) return;
       event.preventDefault();
-      open(event.clientX || arrangeButton.getBoundingClientRect().left);
+      open(event.clientX);
     });
     arrangeMenu.addEventListener("click", event => {
       const command = event.target.closest("[data-arrange]");
       if (!command || command.disabled) return;
       closeArrangeMenu();
-      arrange(command.dataset.arrange);
+      if (command.dataset.arrange === "properties") properties();
+      else arrange(command.dataset.arrange);
     });
     arrangeMenu.addEventListener("keydown", event => {
       if (event.key === "Escape" || event.key === "F3") {
         if (event.key === "Escape") event.preventDefault();
         closeArrangeMenu();
-        arrangeButton.focus();
+        taskbar.focus();
       } else {
         moveMenuFocus(event, commands.filter(command => !command.disabled));
       }
     });
     const dismiss = event => {
-      if (!arrangeMenu.hidden && !arrangeMenu.contains(event.target) && !arrangeButton.contains(event.target)) {
+      if (!arrangeMenu.hidden && !arrangeMenu.contains(event.target)) {
         closeArrangeMenu();
       }
     };
@@ -3722,6 +3735,10 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
   });
 
+  const showTaskbarProperties = start && bindTaskbarProperties({
+    compact: compactModeQuery, clearHistory: start.clearHistory, relayout: resizeDesktop
+  });
+
   loadOsState();
   registerDomWindows();
   observeMicropubClients();
@@ -3764,7 +3781,11 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     closeDeviceErrorDialog();
     window.setTimeout(() => openDeviceErrorDialog(deviceErrorDrive), 80);
   });
-  trayTimeButton?.addEventListener("click", openDateTimeProperties);
+  trayTimeButton?.addEventListener("click", event => {
+    if (!event.detail || event.detail === 2 || event.pointerType === "touch" || isCompactMode()) {
+      openDateTimeProperties();
+    }
+  });
   dateTimeDialog?.querySelectorAll("[data-date-time-close]").forEach((button) => {
     button.addEventListener("click", closeDateTimeProperties);
   });
@@ -3839,6 +3860,21 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     }
     const dialog = event.target.closest('[role="dialog"]');
     const menu = explorerContexts.find((context) => context.viewMenu?.classList.contains("is-open"));
+    if (startButton && event.key === "Escape" && event.ctrlKey && !event.altKey && !event.metaKey &&
+        !dialog && !event.target.closest("input, textarea, select, [contenteditable]")) {
+      event.preventDefault();
+      if (!event.repeat) {
+        toggleStartMenu();
+        if (startMenu.classList.contains("is-open")) startMenu.querySelector(".start-item").focus();
+        else startButton.focus();
+      }
+      return;
+    }
+    if (event.target === startButton && event.key === "ArrowDown" && startMenu.classList.contains("is-open")) {
+      event.preventDefault();
+      startMenu.querySelector(".start-item").focus();
+      return;
+    }
     if (startMenu?.classList.contains("is-open") && !event.target.closest("input, textarea, select, [contenteditable=true]")
       && !event.altKey && !event.ctrlKey && !event.metaKey && start.accessKey(event)) return;
     if (event.key === "F3" && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
@@ -3899,7 +3935,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
     if (event.shiftKey) {
       if (event.target === startButton) destination = last;
       else if (event.target === first) {
-        destination = desktop.classList.contains("has-maximized-window") ? trayTimeButton : shortcut;
+        destination = desktop.classList.contains("has-maximized-window") ? (trayTimeButton.hidden ? document.getElementById("volume-button") : trayTimeButton) : shortcut;
       }
     } else {
       if (event.target === last) destination = startButton;
@@ -3918,7 +3954,7 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
   });
 
   window.addEventListener("blur", () => finishActiveDrag());
-  window.addEventListener("resize", () => {
+  function resizeDesktop() {
     finishActiveDrag();
     closeArrangeMenu();
     closeStartMenu();
@@ -3957,7 +3993,8 @@ import { observeMicropubClients } from "./win95/micropub.mjs";
         applySavedExplorerIconPositions(context);
       }
     });
-  }, { passive: true });
+  }
+  window.addEventListener("resize", resizeDesktop, { passive: true });
 
   compactModeQuery.addEventListener("change", () => {
     explorerContexts.forEach((context) => {
