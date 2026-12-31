@@ -1,9 +1,4 @@
 {{ $books := where .RegularPages.ByDate.Reverse "Type" "book-review" }}
-<div class="books-toolbar" aria-label="Book display">
-  <button type="button" data-book-view="icons" aria-pressed="true">Covers</button>
-  <button type="button" data-book-view="details" aria-pressed="false">Details</button>
-  <span data-book-selection-status aria-live="polite">{{ len $books }} book{{ if ne (len $books) 1 }}s{{ end }}</span>
-</div>
 <div class="books-workspace">
   <div class="file-list book-list" data-explorer-list data-book-list data-view="icons" data-sort="date">
     {{ range $books }}
@@ -20,6 +15,7 @@
     {{ end }}
   </div>
   {{ if $books }}
+    <div class="book-splitter" role="separator" aria-label="Resize preview pane" aria-orientation="vertical" tabindex="0"></div>
     <aside class="book-preview" aria-label="Selected book review" data-book-preview>{{ with index $books 0 }}{{ partial "book-preview.html" . }}{{ end }}</aside>
     {{ range $books }}<template data-book-preview-for="{{ .File.UniqueID }}">{{ partial "book-preview.html" . }}</template>{{ end }}
   {{ end }}

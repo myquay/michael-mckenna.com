@@ -120,10 +120,16 @@
       </svg>
     </button>
     <section id="volume-panel" aria-label="Volume settings" hidden>
-      <label for="sound-level">Volume <output for="sound-level">30%</output></label>
-      <input type="range" min="0" max="100" id="sound-level">
+      <label for="sound-level">Volume</label>
+      <div class="volume-track">
+        <svg width="12" height="68" viewBox="0 0 12 68" shape-rendering="crispEdges" aria-hidden="true">
+          <path d="M11 67 1 1H11" stroke="white" fill="none"/>
+          <path d="M11 1V67" stroke="#808080"/>
+        </svg>
+        <input type="range" min="0" max="100" id="sound-level" aria-orientation="vertical" aria-label="Site volume">
+        <output for="sound-level" aria-hidden="true">30%</output>
+      </div>
       <label><input type="checkbox" checked> Mute</label>
-      <button type="button" class="setup-button" data-test-sound disabled>Test Sound</button>
       <div role="status"></div>
     </section>
     <button class="tray-time" id="tray-time-button" type="button" aria-haspopup="dialog" aria-controls="date-time-properties" aria-expanded="false">

@@ -68,7 +68,17 @@ A considered review with **formatted text**.
   assert.ok(hasClass(find(find(review, 'document-header'), 'p-author'), 'h-card'), 'review author is distinct from book author');
   assert.match(text(find(review, 'e-content')), /A considered review/);
   assert.match(read('books/index.html'), /data-book-preview-for=/);
-  assert.match(read('books/window.html'), /data-book-list/);
+  const shelf = parse(read('books/window.html'));
+  const toolbar = find(shelf, 'explorer-toolbar');
+  const views = descendants(toolbar).map(node => attrs(node)['data-toolbar-view']).filter(Boolean);
+  assert.deepEqual(views, ['icons', 'small', 'list', 'details']);
+  assert.equal(attrs(find(shelf, 'book-splitter')).role, 'separator');
+  assert.equal(attrs(find(shelf, 'book-open-review')).href, '/books/fixture/');
+  assert.equal(attrs(find(shelf, 'book-file')).href, '/books/fixture/');
+  assert.equal(descendants(find(shelf, 'book-preview')).filter(node => node.tagName === 'svg').length, 5);
+  const slider = descendants(full).find(node => attrs(node).id === 'sound-level');
+  assert.equal(attrs(slider)['aria-orientation'], 'vertical');
+  assert.equal(attrs(slider).type, 'range');
   assert.match(read('books/rss.xml'), /A considered review/);
   assert.match(read('books/rss.xml'), /p-rating/);
   assert.match(read('books/fixture/index.html'), /rel="webmention"/);
@@ -97,6 +107,7 @@ A considered review with **formatted text**.
   assert.ok(!fs.existsSync(path.join(dest, 'books/fixture/index.html')));
   assert.doesNotMatch(read('books/rss.xml'), /A sample review/);
   assert.match(read('books/index.html'), /No book reviews yet/);
+  assert.ok(!find(parse(read('books/window.html')), 'book-splitter'));
 
   for (const rating of [0, 6, 2.5, '5']) {
     writeReview(rating);

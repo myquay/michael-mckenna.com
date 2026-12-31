@@ -1,0 +1,53 @@
+<div class="explorer-toolbar" role="group" aria-label="Explorer toolbar">
+  <button type="button" data-up-folder aria-label="Up One Level" data-tip="Up One Level">
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M0 3h2V2h5v2h9v10H0z"/>
+      <path fill="#ff0" d="M1 4h2V3h3v2h9v8H1z"/>
+      <path fill="#fff" d="M1 6h14v1H2v6H1z"/>
+      <path d="M4 7h1V6h1V5h1V4h1v1h1v1h1v1h1v1H8v2h5v2H6V8H4z"/>
+    </svg>
+  </button>
+  <button type="button" data-folders-toggle aria-pressed="false" aria-label="Folders" data-tip="Folders">
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M0 0h7v5H0zm7 6h9v4H7zm0 5h9v5H7zM2 5h1v2h4v1H3v5h4v1H2z"/>
+      <path fill="#ff0" d="M1 1h5v3H1zm7 6h7v2H8zm0 5h7v3H8z"/>
+      <path fill="white" d="M1 1h4v1H1zm7 11h6v1H8z"/>
+    </svg>
+  </button>
+  <span class="toolbar-divider" data-list-command></span>
+  {{ range slice (slice "icons" "Large Icons") (slice "small" "Small Icons") (slice "list" "List") (slice "details" "Details") }}
+    {{ $view := index . 0 }}
+    <button type="button" data-list-command data-toolbar-view="{{ $view }}" aria-label="{{ index . 1 }}" data-tip="{{ index . 1 }}" aria-pressed="false">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        {{ if eq $view "icons" }}
+          {{ range slice 0 9 }}
+            <g transform="translate({{ . }} 0)">
+              <path d="M0 1h7v10H0zM0 13h7v1H0z"/>
+              <path fill="#fff" d="M1 2h5v8H1z"/>
+              <path fill="#000080" d="M1 2h5v2H1zm1 4h3v2H2z"/>
+            </g>
+          {{ end }}
+        {{ else }}
+          {{ range seq 0 2 }}
+            <g transform="translate(0 {{ mul 5 . }})">
+              <path fill="#000080" d="M0 1h3v3H0z"/>
+              <path fill="white" d="M1 2h1v1H1z"/>
+              {{ if eq $view "details" }}<path d="M4 2h5v1H4zm6 0h2v1h-2zm3 0h3v1h-3z"/>
+              {{ else if eq $view "list" }}<path d="M4 2h4v1H4zm9 0h3v1h-3z"/><path fill="#000080" d="M9 1h3v3H9z"/>
+              {{ else }}<path d="M5 2h8v1H5z"/>{{ end }}
+            </g>
+          {{ end }}
+        {{ end }}
+      </svg>
+    </button>
+  {{ end }}
+  <span class="toolbar-divider" data-preview-command></span>
+  <button type="button" data-preview-command data-toggle-pane="preview" aria-label="Preview Pane" data-tip="Preview Pane" aria-pressed="true">
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M0 1h16v14H0z"/>
+      <path fill="white" d="M1 2h6v12H1zm7 0h7v12H8z"/>
+      <path fill="#000080" d="M1 2h14v2H1zM2 5h4v2H2z"/>
+      <path fill="gray" d="M2 8h4v1H2zm0 3h4v1H2zm7-6h5v1H9zm0 2h5v1H9zm0 2h4v1H9z"/>
+    </svg>
+  </button>
+</div>

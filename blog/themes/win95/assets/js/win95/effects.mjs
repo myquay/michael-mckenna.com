@@ -15,7 +15,6 @@ export function bindSound() {
   const panel = document.getElementById("volume-panel");
   const mute = panel.querySelector('[type="checkbox"]');
   const level = panel.querySelector('[type="range"]');
-  const test = panel.querySelector("[data-test-sound]");
   const message = panel.querySelector('[role="status"]');
   let audio;
   let settings = soundSettings(null);
@@ -62,7 +61,7 @@ export function bindSound() {
     level.value = settings.volume;
     mute.checked = settings.muted;
     panel.querySelector("output").textContent = settings.volume + "%";
-    test.disabled = silent;
+    level.setAttribute("aria-valuetext", settings.volume + "%");
   };
   const save = () => {
     settings = { muted: mute.checked, volume: level.valueAsNumber };
@@ -79,7 +78,7 @@ export function bindSound() {
     if (!panel.hidden) return close();
     panel.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
-    mute.focus();
+    level.focus();
   });
   panel.addEventListener("keydown", event => {
     if (event.key === "Escape") {
@@ -95,7 +94,7 @@ export function bindSound() {
   }
   level.addEventListener("input", save);
   mute.addEventListener("change", save);
-  test.addEventListener("click", () => play("test"));
+  level.addEventListener("change", () => play("test"));
   window.addEventListener("storage", event => {
     if (event.key !== soundKey && event.key !== null) return;
     settings = soundSettings(event.newValue);
