@@ -8,6 +8,7 @@ import {
   createExplorerSession,
   createExplorerTreeState,
   folderView,
+  explorerMode,
   isWindowContractCompatible,
   navigateExplorerSession,
   navigateExplorerWindow
@@ -353,4 +354,16 @@ test("Explorer accepts legacy views and ignores invalid saved modes", () => {
     assert.equal(folderView({ view }, "posts", undefined, "small"), view);
   }
   assert.equal(folderView({ view: "unknown" }, "posts", { posts: "bad" }, "details"), "details");
+});
+
+test("folder mode survives navigation and restores only from matching history", () => {
+  const source = { id: "explorer-window-1", explorerMode: "open", state: "normal" };
+  const next = navigateExplorerWindow(source, { title: "Photos" }, {
+    instanceId: source.id, contentWindowId: "explorer-photos", z: 2
+  });
+  assert.equal(explorerMode(next), "open");
+  const history = { michael95WindowRoute: true, windowId: source.id, explorerMode: "explore" };
+  assert.equal(explorerMode(next, history), "explore");
+  assert.equal(explorerMode(next, { ...history, windowId: "explorer-window-2" }), "open");
+  assert.equal(explorerMode({ id: source.id }), "explore");
 });

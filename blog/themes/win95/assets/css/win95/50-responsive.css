@@ -372,6 +372,14 @@
     display: none;
   }
 
+  .explorer-window[data-compact-tree] .explorer-tree {
+    display: flex;
+  }
+
+  .explorer-window[data-compact-tree] .explorer-contents {
+    display: none;
+  }
+
   .explorer-contents {
     grid-column: 1;
   }

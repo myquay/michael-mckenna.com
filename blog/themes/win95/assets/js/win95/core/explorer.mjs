@@ -108,6 +108,13 @@ export const isExplorerWindowId = (id) => Boolean(
   || id?.startsWith("explorer-")
 );
 
+// Old saved windows and direct folder links used the two-pane layout.
+export const explorerMode = (item, history) => {
+  const mode = history?.michael95WindowRoute && history.windowId === item.id
+    ? history.explorerMode ?? item.explorerMode : item.explorerMode;
+  return mode === "open" ? "open" : "explore";
+};
+
 export const isWindowContractCompatible = (expectedVersion, fragmentVersion) => Boolean(
   expectedVersion
   && fragmentVersion
